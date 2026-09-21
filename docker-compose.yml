@@ -1,0 +1,54 @@
+# Local development stack.
+#
+# The same file runs on the server with `-f docker-compose.yml -f docker-compose.prod.yml`,
+# so nothing here is throwaway. Postgres is on 5433 on purpose: 5432 is taken on
+# the target VM and a port clash at deploy time is a silent data-to-wrong-database
+# accident, not a startup error.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: wandergrid-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wandergrid}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wandergrid}
+      POSTGRES_DB: ${POSTGRES_DB:-wandergrid}
+      # Deterministic collation so ORDER BY name does not drift between the
+      # dev box and the server.
+      POSTGRES_INITDB_ARGS: "--locale-provider=icu --icu-locale=en-IN --encoding=UTF8"
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wandergrid} -d ${POSTGRES_DB:-wandergrid}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Read-through cache for the search resolver and rendered page fragments.
+  # An ad-funded content site lives or dies on cache hit rate under a traffic
+  # spike; this is the layer that absorbs one.
+  redis:
+    image: redis:7-alpine
+    container_name: wandergrid-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save ""
+      --appendonly no
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+    name: wandergrid_pgdata

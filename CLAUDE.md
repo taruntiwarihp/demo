@@ -1,0 +1,194 @@
+@AGENTS.md
+
+# Wandergrid
+
+India destination knowledge platform. Places, food, culture and experiences,
+city by city — every factual claim carries a source, a verification date and an
+expiry.
+
+This is not a travel blog with a CMS bolted on. It is a structured destination
+database that renders pages. That distinction is why search, recommendations,
+freshness and assisted drafting can scale past the first twenty cities, and it
+should survive every change made here.
+
+**Stack:** Next.js 16 (App Router, RSC) · TypeScript strict · Tailwind v4 ·
+Postgres 17 + Drizzle · Docker + nginx on the server.
+
+---
+
+## Hard rules
+
+Every one of these cost real debugging time, and each failed *silently* — the
+build passed, the page returned HTTP 200, and the thing was still broken.
+
+1. **`lib/env.ts` is server-only and must stay that way.** It validates
+   `DATABASE_URL` and `SESSION_SECRET`, neither of which exists in a browser. A
+   client component importing it — even three levels deep — throws
+   "Invalid environment configuration" during hydration and takes the page down
+   with a bare "This page couldn't load". That is exactly how every category
+   page broke: `FilterChips` is `'use client'` and imported `AdSlot`, which
+   imported `lib/env`. Client-reachable code reads **`lib/env.public.ts`**. The
+   `import 'server-only'` marker now makes a repeat a build failure.
+
+2. **Never hardcode `relative` on a wrapper a caller may want to position.**
+   Tailwind emits `.relative` after `.absolute`, so a hardcoded `relative` beats
+   a caller's `absolute inset-0`, the wrapper collapses to **height 0**, and the
+   image loads perfectly then gets clipped to nothing. `SmartImage` uses
+   `size-full` for this reason. Symptom: blank cards, no console errors, and an
+   image whose `naturalWidth` is correct.
+
+3. **Count rendered pixels, not loaded images.** Both bugs above passed every
+   check that asked "did it load?". A check is only real if it measures
+   `getBoundingClientRect()` **and** `naturalWidth`. `npm run verify` plus a
+   browser pass over each page type is the bar before claiming something works.
+
+4. **Drizzle drops table qualifiers when the outer select takes a whole table
+   object.** `${images.id}` inside a correlated subquery then renders as bare
+   `"id"` and binds to the subquery's own table — silently, returning plausible
+   rows. Prefer two queries stitched in JS, as the rest of the code does.
+
+5. **Do not hotlink Wikimedia at page scale.** An entity page requests a hero,
+   five gallery frames and a related rail at once; Commons rate-limits that
+   burst with 429 and Next reports "upstream response is invalid". The first
+   visitor and every crawler see broken pictures. Run `npm run images:localize`
+   — CC and public-domain licences permit re-hosting provided attribution
+   travels with the file, and it does.
+
+6. **`next.config.ts` `remotePatterns` is a real gate.** Commons serves
+   originals from `upload.wikimedia.org` and API thumbnails from
+   `thumb.wikimedia.org`. Allowing only the first 400s every thumbnail at the
+   optimiser while the HTML looks perfect.
+
+7. **Wikimedia serves a fixed ladder of thumbnail widths.** 1920 is on it, 2400
+   is not, and an off-ladder width returns HTTP 400. Prefer the API's `thumburl`
+   over constructing a URL.
+
+8. **Never commit `.env`, `.env.local`, or anything under `public/media/`.**
+   The env files carry the session secret; `public/media/` is ~115 MB of
+   re-hosted imagery that is rebuilt by a script, not stored in git.
+
+9. **Never reference an asset that does not exist.** A `favicon.svg` named in
+   metadata but absent from `public/` is a 404 on every page request, including
+   every crawl, and surfaces nowhere except the console.
+
+10. **On Windows, keep the Postgres log outside `$PGDATA`.** `pg_ctl` holds the
+    file open while crash recovery walks the data directory, Windows raises a
+    sharing violation, and the database hangs in "starting up" indefinitely.
+
+11. **CLI scripts need `--conditions=react-server`.** `server-only` throws under
+    plain Node; that flag resolves it the way Next's bundler does. It is already
+    in the npm scripts — do not remove it.
+
+---
+
+## The three rendering rules
+
+Enforced in `lib/queries.ts`, once, so no page can forget one. A public read
+written outside that file is a bug.
+
+1. Only `published` rows reach the public site.
+2. An expired fact does not render — the chip disappears and the entity is
+   queued for re-check.
+3. An image without `cleared_at` never renders, at any size.
+
+---
+
+## Layout
+
+```
+src/
+  app/                    routes; every public page is RSC
+    admin/                CMS — dashboard, queue, entity editor, media, sources
+    api/                  suggest · search · health
+  components/             cards, chips, gallery, search, admin primitives
+  db/
+    schema.ts             20 tables; the content model
+    seed-data.ts          launch content, editorial copy
+  lib/
+    queries.ts            THE read layer — the three rules live here
+    facts.ts              fact types, TTLs, freshness
+    search.ts             four-stage resolver
+    routes.ts             canonical URL construction
+    images/               one adapter per provider behind one interface
+    env.ts                server-only
+    env.public.ts         client-safe
+scripts/                  migrate · seed · images:fetch · images:localize · verify · deploy
+docker/                   nginx.conf, proxy_common.conf, postgres init
+```
+
+---
+
+## Conventions
+
+- **Never build a URL by hand.** `lib/routes.ts` is the only place paths are
+  constructed. A second spelling of the same page is what `query_routes` exists
+  to prevent.
+- **No component hardcodes an accent colour.** Category colour arrives through
+  `data-accent` on a wrapper; every accent surface reads `var(--accent-*)`. This
+  is why one card component serves every category.
+- **Accent text at body size uses `-700`, not `-500`.** The `-500` tier is for
+  fills, borders and display type; it does not clear 4.5:1 on the canvas.
+- **Facts live apart from the prose that reports them.** `content_blocks` is
+  copy; `facts` is a claim with a type, TTL, verification date and computed
+  expiry, joined to its `sources`. Copy can be rewritten without losing the
+  evidence — do not merge them.
+- **Ad slots reserve their exact height** whether or not an ad loads, and
+  nothing renders above the fold on an entry page.
+- **Adding a fact type** means editing `lib/facts.ts` and the `fact_type` enum,
+  nowhere else. The TTL there is a product promise, not a cache setting.
+- **AI may draft, summarise and classify. It may not introduce a fact.** No
+  price, opening time or ranking without a source. Every published page passes
+  a human editor.
+
+---
+
+## Workflow
+
+**Feature** — understand → edit → `npm run typecheck` → `npm run build` →
+browser-verify the actual page (hard rule 3) → `npm run verify` → commit.
+
+**Bug** — reproduce in a browser first. Status codes lie: all three of the worst
+bugs here returned HTTP 200. Check the console and measure rendered size.
+
+**Before any deploy** — `npm run verify` must pass. It gates on image hosts,
+self-hosted files present on disk, hero coverage and fact coverage.
+
+---
+
+## Commands
+
+```bash
+npm run dev              # development
+npm run build            # production build
+npm run typecheck        # tsc --noEmit
+npm run verify           # pre-flight — run before deploying
+npm run db:migrate       # apply migrations
+npm run db:seed          # idempotent
+npm run images:fetch     # acquire imagery (--dry, --city, --gallery, --rethumb)
+npm run images:localize  # re-host licensed assets into public/media/
+```
+
+Local Postgres on the Windows dev box runs from native binaries, not Docker
+(Docker Desktop crashes there): `.\scripts\start-all.ps1` / `stop-all.ps1`.
+The server uses Docker — see `HANDOVER.md`.
+
+---
+
+## State of play
+
+Local is complete and verified: 84 pre-rendered pages, 8 cities, 32 entries,
+128 sourced facts, 155 self-hosted licensed images, CMS working end to end,
+four-stage search resolving in ~2 ms, zero broken images and zero console
+errors across 44 routes.
+
+Known gaps, stated plainly:
+
+- **The Docker path has never been executed.** Docker Desktop is broken on the
+  development machine, so the Dockerfile, compose overlay, nginx config and
+  `deploy.sh` are written carefully but unproven. Expect to debug them on the
+  first deploy. `HANDOVER.md` covers it.
+- **8 of the 20 launch cities.** Target is 20 cities / 200–300 places /
+  60–100 food entries.
+- **No automated tests.** Verification so far has been manual browser passes.
+- **No Pexels/Unsplash keys.** Wikimedia covers monuments well and food poorly;
+  those adapters are written and waiting on credentials.

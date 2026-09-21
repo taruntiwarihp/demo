@@ -1,0 +1,201 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { and, asc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import { cities, entities, entityImages, facts, images } from '@/db/schema';
+import { getSession } from '@/lib/auth';
+import { routes } from '@/lib/routes';
+import { formatDate } from '@/lib/format';
+import { PageHeader, Table, Th, Td, StateBadge, EmptyRow } from '@/components/admin/ui';
+
+export const metadata = { title: 'Approval queue' };
+export const dynamic = 'force-dynamic';
+
+/**
+ * Everything waiting on a person, in one list, ordered by what a reader is
+ * most likely to hit first.
+ *
+ * Three queues in one table rather than three screens: drafts awaiting review,
+ * live pages whose facts have lapsed, and live pages with no cleared imagery.
+ * They are different problems but the same decision — "does this go out, or
+ * does it come down".
+ */
+export default async function QueuePage() {
+  const session = await getSession();
+  if (!session) redirect(routes.admin.login());
+
+  const [awaitingReview, lapsed, unillustrated] = await Promise.all([
+    db
+      .select({
+        id: entities.id,
+        name: entities.name,
+        state: entities.state,
+        updatedAt: entities.updatedAt,
+        cityName: cities.name,
+      })
+      .from(entities)
+      .leftJoin(cities, eq(cities.id, entities.cityId))
+      .where(inArray(entities.state, ['ai_draft', 'editor_review', 'approved', 'needs_recheck']))
+      .orderBy(asc(entities.updatedAt))
+      .limit(50),
+
+    db
+      .select({
+        id: entities.id,
+        name: entities.name,
+        cityName: cities.name,
+        expired: sql<number>`COUNT(*)::int`,
+        oldest: sql<Date>`MIN(${facts.expiresAt})`,
+      })
+      .from(facts)
+      .innerJoin(entities, eq(entities.id, facts.entityId))
+      .leftJoin(cities, eq(cities.id, entities.cityId))
+      .where(and(eq(entities.state, 'published'), lt(facts.expiresAt, sql`NOW()`)))
+      .groupBy(entities.id, entities.name, cities.name)
+      .orderBy(sql`MIN(${facts.expiresAt})`)
+      .limit(50),
+
+    db
+      .select({ id: entities.id, name: entities.name, cityName: cities.name })
+      .from(entities)
+      .leftJoin(cities, eq(cities.id, entities.cityId))
+      .where(
+        and(
+          eq(entities.state, 'published'),
+          sql`NOT EXISTS (
+            SELECT 1 FROM ${entityImages} ei JOIN ${images} i ON i.id = ei.image_id
+            WHERE ei.entity_id = ${entities.id} AND ei.role = 'hero' AND i.cleared_at IS NOT NULL
+          )`,
+        ),
+      )
+      .limit(50),
+  ]);
+
+  return (
+    <>
+      <PageHeader
+        title="Approval queue"
+        subtitle="Work waiting on a person, most urgent first. A lapsed claim is already hidden from the live page — the entry is thinner than it looks until someone re-checks it."
+      />
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-[16px] font-semibold">
+          Lapsed claims on live pages
+          <span className="ml-2 text-[13px] font-normal text-ink-soft">{lapsed.length} entries</span>
+        </h2>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Entry</Th>
+              <Th>City</Th>
+              <Th>Expired claims</Th>
+              <Th>Oldest lapse</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {lapsed.length === 0 ? (
+              <EmptyRow colSpan={5}>Nothing has lapsed. Every live claim is inside its window.</EmptyRow>
+            ) : (
+              lapsed.map((r) => (
+                <tr key={r.id}>
+                  <Td>
+                    <Link href={routes.admin.entity(r.id)} className="font-medium hover:underline">
+                      {r.name}
+                    </Link>
+                  </Td>
+                  <Td className="text-[13px] text-ink-soft">{r.cityName ?? '—'}</Td>
+                  <Td>
+                    <span className="rounded-full bg-fact-red-bg px-2 py-0.5 text-[12px] font-semibold text-fact-red-fg">
+                      {r.expired}
+                    </span>
+                  </Td>
+                  <Td className="text-[13px] text-warn">{formatDate(r.oldest)}</Td>
+                  <Td>
+                    <Link href={routes.admin.entity(r.id)} className="text-[12px] text-link underline underline-offset-2">
+                      Re-check
+                    </Link>
+                  </Td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </Table>
+      </section>
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-[16px] font-semibold">
+          Awaiting review
+          <span className="ml-2 text-[13px] font-normal text-ink-soft">{awaitingReview.length} entries</span>
+        </h2>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Entry</Th>
+              <Th>City</Th>
+              <Th>State</Th>
+              <Th>Waiting since</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {awaitingReview.length === 0 ? (
+              <EmptyRow colSpan={4}>Nothing in review.</EmptyRow>
+            ) : (
+              awaitingReview.map((r) => (
+                <tr key={r.id}>
+                  <Td>
+                    <Link href={routes.admin.entity(r.id)} className="font-medium hover:underline">
+                      {r.name}
+                    </Link>
+                  </Td>
+                  <Td className="text-[13px] text-ink-soft">{r.cityName ?? '—'}</Td>
+                  <Td>
+                    <StateBadge state={r.state} />
+                  </Td>
+                  <Td className="text-[13px] text-ink-soft">{formatDate(r.updatedAt)}</Td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </Table>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-[16px] font-semibold">
+          Live but unillustrated
+          <span className="ml-2 text-[13px] font-normal text-ink-soft">{unillustrated.length} entries</span>
+        </h2>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Entry</Th>
+              <Th>City</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {unillustrated.length === 0 ? (
+              <EmptyRow colSpan={3}>Every live entry has a cleared photograph.</EmptyRow>
+            ) : (
+              unillustrated.map((r) => (
+                <tr key={r.id}>
+                  <Td>
+                    <Link href={routes.admin.entity(r.id)} className="font-medium hover:underline">
+                      {r.name}
+                    </Link>
+                  </Td>
+                  <Td className="text-[13px] text-ink-soft">{r.cityName ?? '—'}</Td>
+                  <Td>
+                    <Link href={routes.admin.media()} className="text-[12px] text-link underline underline-offset-2">
+                      Media library
+                    </Link>
+                  </Td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </Table>
+      </section>
+    </>
+  );
+}

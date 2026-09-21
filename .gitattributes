@@ -1,0 +1,26 @@
+# Normalise line endings.
+#
+# This file is not cosmetic: a shell script committed from Windows with CRLF
+# fails on Linux with "bad interpreter: /usr/bin/env bash^M", which is a
+# baffling error at the exact moment you are trying to deploy. Force LF on
+# everything the server executes or parses.
+
+* text=auto eol=lf
+
+*.sh      text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.conf    text eol=lf
+*.sql     text eol=lf
+Dockerfile text eol=lf
+
+# PowerShell only ever runs on Windows.
+*.ps1     text eol=crlf
+
+# Binary — never touch.
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.webp    binary
+*.woff2   binary
+*.ico     binary
