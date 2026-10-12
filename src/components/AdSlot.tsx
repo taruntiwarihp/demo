@@ -1,4 +1,5 @@
 import { adsEnabled, publicEnv } from '@/lib/env.public';
+import { HouseAd, type HouseBrand } from '@/components/HouseAd';
 
 type SlotName = 'in-article' | 'listing-inline' | 'sidebar' | 'footer';
 
@@ -26,7 +27,23 @@ const SIZES: Record<SlotName, { mobile: number; desktop: number; label: string }
   footer: { mobile: 100, desktop: 90, label: 'Footer leaderboard' },
 };
 
-export function AdSlot({ name, className = '' }: { name: SlotName; className?: string }) {
+/** Which house ad fills a slot while AdSense is off; `brand` on the slot overrides. */
+const HOUSE: Record<SlotName, HouseBrand> = {
+  'in-article': 'evenstocks',
+  'listing-inline': 'astrograva',
+  sidebar: 'astrograva',
+  footer: 'astrograva',
+};
+
+export function AdSlot({
+  name,
+  className = '',
+  brand,
+}: {
+  name: SlotName;
+  className?: string;
+  brand?: HouseBrand;
+}) {
   const size = SIZES[name];
 
   return (
@@ -42,7 +59,9 @@ export function AdSlot({ name, className = '' }: { name: SlotName; className?: s
       }
     >
       <div
-        className="mx-auto flex w-full items-center justify-center overflow-hidden rounded-[var(--radius-inner)] border border-dashed border-line bg-sunk/50"
+        className={`mx-auto flex w-full items-center justify-center overflow-hidden rounded-[var(--radius-inner)] ${
+          adsEnabled ? 'border border-dashed border-line bg-sunk/50' : ''
+        }`}
         style={{ minHeight: 'var(--ad-h-mobile)' }}
       >
         {adsEnabled ? (
@@ -55,9 +74,7 @@ export function AdSlot({ name, className = '' }: { name: SlotName; className?: s
             data-full-width-responsive="true"
           />
         ) : (
-          <p className="wg-mono text-muted">
-            ad slot · {size.label} · {size.desktop}px reserved
-          </p>
+          <HouseAd brand={brand ?? HOUSE[name]} />
         )}
       </div>
     </aside>

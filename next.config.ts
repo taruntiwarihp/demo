@@ -28,8 +28,13 @@ const config: NextConfig = {
       { protocol: 'https', hostname: 'thumb.wikimedia.org' },
       { protocol: 'https', hostname: 'commons.wikimedia.org' },
     ],
-    formats: ['image/avif', 'image/webp'],
-    deviceSizes: [360, 414, 640, 828, 1080, 1280, 1600, 2048, 3200],
+    // WebP only. AVIF is ~20% smaller but several times slower to encode, and
+    // every cold (image, width) pair is encoded on a visitor's request: with
+    // AVIF on, a first page view waited ~2.5 s per picture.
+    formats: ['image/webp'],
+    // Capped at 2048: `images:shrink` keeps originals at or under that width,
+    // so a 3200 variant would only be an upscale.
+    deviceSizes: [360, 414, 640, 828, 1080, 1280, 1600, 2048],
     imageSizes: [48, 96, 160, 256, 384],
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },

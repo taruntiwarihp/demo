@@ -16,7 +16,8 @@
     "db:reset": "tsx --conditions=react-server scripts/reset.ts",
     "images:fetch": "tsx --conditions=react-server scripts/fetch-images.ts",
     "verify": "tsx --conditions=react-server scripts/verify.ts",
-    "images:localize": "tsx --conditions=react-server scripts/localize-images.ts"
+    "images:localize": "tsx --conditions=react-server scripts/localize-images.ts",
+    "images:shrink": "tsx scripts/shrink-media.ts"
   },
   "dependencies": {
     "dotenv": "^18.0.1",

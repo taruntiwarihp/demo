@@ -5,6 +5,7 @@ import { SmartImage } from '@/components/SmartImage';
 import { HeroSearch } from '@/components/search/HeroSearch';
 import { CityCard } from '@/components/cards';
 import { SectionHeading, PillLink } from '@/components/primitives';
+import { AdSlot } from '@/components/AdSlot';
 import { JsonLd, organisationLd, websiteLd } from '@/lib/structured-data';
 import { countVerifiedFacts, getCategoryTileImages, getCities, getHomeHero, getRecentlyVerified, getThemes } from '@/lib/queries';
 import type { ImageRef } from '@/lib/queries';
@@ -176,9 +177,15 @@ export default async function HomePage() {
         </section>
       )}
 
+      {/* ── ads ───────────────────────────────────────────────────────────── */}
+      <section className="wg-shell grid grid-cols-[minmax(0,1fr)] gap-x-4 pb-8 md:grid-cols-2 md:pb-16">
+        <AdSlot name="in-article" brand="evenstocks" className="!my-0 md:!my-0" />
+        <AdSlot name="in-article" brand="astrograva" className="mt-4 !mb-0 md:!my-0" />
+      </section>
+
       {/* ── trust ribbon ────────────────────────────────────────────────── */}
       <section className="border-y border-line bg-sunk py-16 md:py-24">
-        <div className="wg-shell grid gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
+        <div className="wg-shell grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-16">
           <div>
             <SectionHeading title="Recently re-verified" />
             <p className="max-w-[46ch] text-[15px] leading-relaxed text-ink-soft md:text-[17px]">

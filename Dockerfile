@@ -67,6 +67,12 @@ COPY --from=builder --chown=nextjs:nodejs /app/src/db/migrations ./src/db/migrat
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 COPY --from=deps --chown=nextjs:nodejs /prod_modules ./node_modules_full
 
+# The optimiser writes .next/cache/images at runtime. On the server this path is
+# a named volume, and Docker seeds a fresh volume's ownership from the image —
+# so the directory must exist here, owned by nextjs, or the volume comes up
+# root-owned, nothing is ever cached and every request re-encodes.
+RUN mkdir -p .next/cache/images && chown -R nextjs:nodejs .next/cache
+
 USER nextjs
 EXPOSE 3000
 
