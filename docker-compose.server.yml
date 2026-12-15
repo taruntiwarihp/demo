@@ -24,10 +24,16 @@ services:
       -c work_mem=8MB
       -c max_connections=200
       -c log_min_duration_statement=500
+    # Hard ceilings: this VM also runs EvenStocks (paid, live users). FactTrail
+    # must never be able to take its CPU or memory. See the 2.0 roadmap §17.
+    cpus: 1.0
+    mem_limit: 1g
 
   redis:
     ports: !override
       - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    cpus: 0.25
+    mem_limit: 320m
 
   app:
     build:
@@ -41,6 +47,9 @@ services:
     # back on the cold, seconds-per-image path.
     volumes:
       - next-cache:/app/.next/cache
+    # sharp image encodes are the spiky part; 1.5 GB covers a cold prewarm.
+    cpus: 1.0
+    mem_limit: 1536m
 
   nginx:
     profiles: ["bundled-nginx"]

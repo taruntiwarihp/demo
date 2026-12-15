@@ -15,3 +15,4 @@ next-env.d.ts
 
 # Local backups of host config taken before edits
 .claude/*.bak*
+/logs/

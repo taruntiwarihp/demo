@@ -8,12 +8,13 @@ import { JsonLd, breadcrumbLd, itemListLd, categoryTitle } from '@/lib/structure
 import { countVerifiedFacts, getCities, getCity, getEntityCards, getAllPublishedPaths } from '@/lib/queries';
 import { CATEGORIES, CATEGORY_META, isCategory, routes, type Category } from '@/lib/routes';
 import { pluralise } from '@/lib/format';
+import { buildTimeParams } from '@/lib/prerender';
 
 interface Props {
   params: Promise<{ state: string; city: string; category: string }>;
 }
 
-export async function generateStaticParams() {
+async function allParams() {
   const { entityRows } = await getAllPublishedPaths();
   // Only categories that actually have entries — a pre-rendered empty
   // category page is a crawlable dead end.
@@ -26,6 +27,11 @@ export async function generateStaticParams() {
     out.push({ state: r.stateSlug, city: r.citySlug, category: r.category });
   }
   return out;
+}
+
+/** Built on first request, not at build — see lib/prerender.ts. */
+export async function generateStaticParams() {
+  return buildTimeParams(allParams);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -57,6 +63,8 @@ export default async function CategoryPage({ params }: Props) {
     getCities({ stateId: city.stateId, limit: 8 }),
     countVerifiedFacts(),
   ]);
+  // A category with no published entries is a crawlable dead end: 404 it.
+  if (entities.length === 0) notFound();
 
   const meta = CATEGORY_META[category];
   const heading = categoryTitle[category](city.name);

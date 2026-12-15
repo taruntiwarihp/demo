@@ -14,12 +14,13 @@ import { JsonLd, breadcrumbLd, entityLd, faqLd } from '@/lib/structured-data';
 import { countVerifiedFacts, getEntity, getAllPublishedPaths } from '@/lib/queries';
 import { CATEGORY_META, isCategory, routes } from '@/lib/routes';
 import { formatDate, formatDistance, pluralise } from '@/lib/format';
+import { buildTimeParams } from '@/lib/prerender';
 
 interface Props {
   params: Promise<{ state: string; city: string; category: string; slug: string }>;
 }
 
-export async function generateStaticParams() {
+async function allParams() {
   const { entityRows } = await getAllPublishedPaths();
   return entityRows.map((r) => ({
     state: r.stateSlug,
@@ -27,6 +28,11 @@ export async function generateStaticParams() {
     category: r.category,
     slug: r.slug,
   }));
+}
+
+/** Built on first request, not at build — see lib/prerender.ts. */
+export async function generateStaticParams() {
+  return buildTimeParams(allParams);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

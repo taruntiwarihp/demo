@@ -8,14 +8,20 @@ import { JsonLd, breadcrumbLd, itemListLd } from '@/lib/structured-data';
 import { countVerifiedFacts, getCities, getEntityCards, getPublishedStates, getStateBySlug } from '@/lib/queries';
 import { routes } from '@/lib/routes';
 import { pluralise } from '@/lib/format';
+import { buildTimeParams } from '@/lib/prerender';
 
 interface Props {
   params: Promise<{ state: string }>;
 }
 
-export async function generateStaticParams() {
+async function allParams() {
   const states = await getPublishedStates();
   return states.map((s) => ({ state: s.slug }));
+}
+
+/** Built on first request, not at build — see lib/prerender.ts. */
+export async function generateStaticParams() {
+  return buildTimeParams(allParams);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

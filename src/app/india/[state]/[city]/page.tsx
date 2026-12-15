@@ -10,14 +10,20 @@ import { JsonLd, breadcrumbLd, cityLd } from '@/lib/structured-data';
 import { countVerifiedFacts, getCities, getCity, getEntityCards, getAllPublishedPaths } from '@/lib/queries';
 import { CATEGORY_META, routes, type Category } from '@/lib/routes';
 import { pluralise } from '@/lib/format';
+import { buildTimeParams } from '@/lib/prerender';
 
 interface Props {
   params: Promise<{ state: string; city: string }>;
 }
 
-export async function generateStaticParams() {
+async function allParams() {
   const { cityRows } = await getAllPublishedPaths();
   return cityRows.map((c) => ({ state: c.stateSlug, city: c.citySlug }));
+}
+
+/** Built on first request, not at build — see lib/prerender.ts. */
+export async function generateStaticParams() {
+  return buildTimeParams(allParams);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
