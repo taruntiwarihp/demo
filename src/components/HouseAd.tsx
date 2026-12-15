@@ -12,7 +12,7 @@
 
 export type HouseBrand = 'evenstocks' | 'astrograva';
 
-const UTM = 'utm_source=wandergrid&utm_medium=house_ad';
+const UTM = 'utm_source=facttrail&utm_medium=house_ad';
 
 const BRANDS: Record<
   HouseBrand,

@@ -19,11 +19,11 @@ const schema = z.object({
   REDIS_URL: z.string().url().optional(),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 chars'),
   NEXT_PUBLIC_SITE_URL: z.string().url().default('http://localhost:3000'),
-  NEXT_PUBLIC_SITE_NAME: z.string().default('Wandergrid'),
+  NEXT_PUBLIC_SITE_NAME: z.string().default('FactTrail'),
 
   PEXELS_API_KEY: z.string().optional(),
   UNSPLASH_ACCESS_KEY: z.string().optional(),
-  WIKIMEDIA_USER_AGENT: z.string().default('Wandergrid/0.1'),
+  WIKIMEDIA_USER_AGENT: z.string().default('FactTrail/0.1'),
 
   NEXT_PUBLIC_ADSENSE_CLIENT: z.string().optional(),
   NEXT_PUBLIC_ADS_ENABLED: z.string().optional(),

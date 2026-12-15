@@ -12,3 +12,6 @@ next-env.d.ts
 *.tsbuildinfo
 /public/media/
 /pgdata/
+
+# Local backups of host config taken before edits
+.claude/*.bak*

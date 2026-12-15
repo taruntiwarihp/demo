@@ -8,7 +8,7 @@ import { sourceRegistry } from '@/db/schema';
 export const metadata: Metadata = {
   title: 'Attributions and licences',
   description:
-    'The data and image sources behind Wandergrid, with their licences and attribution requirements.',
+    'The data and image sources behind FactTrail, with their licences and attribution requirements.',
   alternates: { canonical: '/attributions' },
 };
 

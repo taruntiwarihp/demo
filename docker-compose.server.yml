@@ -3,7 +3,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.server.yml ...
 #
 # The host already runs nginx on 80/443 (evenstocks, resumeforge, astrograva), so
-# the bundled nginx container is not used — host nginx proxies demo.evenstocks.com
+# the bundled nginx container is not used — host nginx proxies facttrailfacts.com
 # to the app on 127.0.0.1:3300. 3000/3001 belong to evenstocks.
 #
 # Postgres is published on LOOPBACK only: `docker build` cannot resolve compose

@@ -8,7 +8,7 @@ import { numberFmt } from '@/lib/format';
 export const metadata: Metadata = {
   title: 'How we verify',
   description:
-    'Every fact on Wandergrid carries a source, a verification date and an expiry. Here is exactly how that works.',
+    'Every fact on FactTrail carries a source, a verification date and an expiry. Here is exactly how that works.',
   alternates: { canonical: '/about' },
 };
 

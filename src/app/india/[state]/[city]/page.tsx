@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: city.blurb ?? `What to see and where to eat in ${city.name}, sourced and dated.`,
     alternates: { canonical: routes.city(city.stateSlug, city.slug) },
     openGraph: {
-      title: `${city.name} · Wandergrid`,
+      title: `${city.name} · FactTrail`,
       description: city.blurb ?? undefined,
       type: 'article',
     },

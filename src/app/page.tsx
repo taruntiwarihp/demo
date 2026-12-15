@@ -13,7 +13,7 @@ import { routes } from '@/lib/routes';
 import { freshnessLabel } from '@/lib/home-helpers';
 
 export const metadata: Metadata = {
-  title: 'Wandergrid — Find the real thing, wherever you go',
+  title: 'FactTrail — India travel, every fact sourced',
   description:
     'Places, food and culture across India. Every price, timing and detail carries a source and an expiry date. Ask the way you would ask a friend.',
   alternates: { canonical: '/' },

@@ -21,7 +21,7 @@ export function organisationLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'Wandergrid',
+    name: 'FactTrail',
     url: SITE,
     description:
       'India destination knowledge platform. Every claim carries a source and an expiry date.',
@@ -32,7 +32,7 @@ export function websiteLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'Wandergrid',
+    name: 'FactTrail',
     url: SITE,
     potentialAction: {
       '@type': 'SearchAction',

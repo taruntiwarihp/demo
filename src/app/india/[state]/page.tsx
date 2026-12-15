@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       state.blurb ??
       `Cities, places and food across ${state.name}, each claim sourced and dated.`,
     alternates: { canonical: routes.state(state.slug) },
-    openGraph: { title: `${state.name} · Wandergrid`, description: state.blurb ?? undefined },
+    openGraph: { title: `${state.name} · FactTrail`, description: state.blurb ?? undefined },
   };
 }
 

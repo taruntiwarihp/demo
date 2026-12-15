@@ -22,13 +22,13 @@ export function Header({
 
       <div className="border-b border-line bg-canvas/[0.86] backdrop-blur-[12px]">
         <div className="wg-shell flex h-[60px] items-center gap-4 md:h-[68px] md:gap-6">
-          <Link href={routes.home()} className="flex items-center gap-2.5" aria-label="Wandergrid home">
+          <Link href={routes.home()} className="flex items-center gap-2.5" aria-label="FactTrail home">
             <span
               aria-hidden
               className="block size-[26px] rounded-lg"
               style={{ background: 'linear-gradient(140deg,#FF8A1F,#FF5A36 55%,#0FB5A0)' }}
             />
-            <span className="font-display text-[21px] font-bold tracking-[-0.02em]">Wandergrid</span>
+            <span className="font-display text-[21px] font-bold tracking-[-0.02em]">FactTrail</span>
           </Link>
 
           <nav aria-label="Categories" className="hidden items-center gap-1 md:flex">

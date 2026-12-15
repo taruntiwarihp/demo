@@ -19,7 +19,7 @@ export default async function LoginPage() {
             className="block size-[26px] rounded-lg"
             style={{ background: 'linear-gradient(140deg,#FF8A1F,#FF5A36 55%,#0FB5A0)' }}
           />
-          <span className="font-display text-[21px] font-bold">Wandergrid</span>
+          <span className="font-display text-[21px] font-bold">FactTrail</span>
         </div>
 
         <div className="rounded-2xl border border-[#E3E0DA] bg-white p-7 shadow-card">

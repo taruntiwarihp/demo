@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: `${title} — ${CATEGORY_META[category].plural} in ${city.name}, each with a source and a verified date.`,
     alternates: { canonical: routes.category(city.stateSlug, city.slug, category) },
-    openGraph: { title: `${title} · Wandergrid`, type: 'article' },
+    openGraph: { title: `${title} · FactTrail`, type: 'article' },
   };
 }
 

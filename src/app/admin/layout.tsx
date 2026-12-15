@@ -5,7 +5,7 @@ import { routes } from '@/lib/routes';
 import { logoutAction } from '@/app/admin/actions';
 
 export const metadata: Metadata = {
-  title: { default: 'CMS', template: '%s · Wandergrid CMS' },
+  title: { default: 'CMS', template: '%s · FactTrail CMS' },
   // Belt and braces alongside the robots.txt disallow.
   robots: { index: false, follow: false, nocache: true },
 };
@@ -37,7 +37,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               className="block size-[22px] rounded-md"
               style={{ background: 'linear-gradient(140deg,#FF8A1F,#FF5A36 55%,#0FB5A0)' }}
             />
-            <span className="text-[15px] font-bold tracking-tight">Wandergrid CMS</span>
+            <span className="text-[15px] font-bold tracking-tight">FactTrail CMS</span>
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="CMS sections">

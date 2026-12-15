@@ -31,16 +31,16 @@ const geist = Geist({
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
   title: {
-    default: 'Wandergrid — India, sourced and dated',
-    template: '%s · Wandergrid',
+    default: 'FactTrail — India travel, sourced and dated',
+    template: '%s · FactTrail',
   },
   description:
     'Places, food and culture across India. Every price, timing and detail carries a source and an expiry date.',
-  applicationName: 'Wandergrid',
-  authors: [{ name: 'Wandergrid' }],
+  applicationName: 'FactTrail',
+  authors: [{ name: 'FactTrail' }],
   openGraph: {
     type: 'website',
-    siteName: 'Wandergrid',
+    siteName: 'FactTrail',
     locale: 'en_IN',
   },
   twitter: { card: 'summary_large_image' },

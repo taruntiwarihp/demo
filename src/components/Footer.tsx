@@ -15,7 +15,7 @@ export function Footer() {
                 className="block size-[22px] rounded-md"
                 style={{ background: 'linear-gradient(140deg,#FF8A1F,#FF5A36 55%,#0FB5A0)' }}
               />
-              <span className="font-display text-[19px] font-bold">Wandergrid</span>
+              <span className="font-display text-[19px] font-bold">FactTrail</span>
             </div>
             <p className="mt-3 max-w-[44ch] text-[14px] leading-relaxed text-ink-soft">
               Every claim sourced and dated. Affiliate links disclosed, never above the fold.
@@ -53,7 +53,7 @@ export function Footer() {
             </Link>
             .
           </p>
-          <p className="wg-mono mt-2 text-muted">© {year} Wandergrid</p>
+          <p className="wg-mono mt-2 text-muted">© {year} FactTrail</p>
         </div>
       </div>
     </footer>

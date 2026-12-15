@@ -11,7 +11,7 @@
 
 export const publicEnv = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
-  siteName: process.env.NEXT_PUBLIC_SITE_NAME ?? 'Wandergrid',
+  siteName: process.env.NEXT_PUBLIC_SITE_NAME ?? 'FactTrail',
   adsenseClient: process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? '',
   adsEnabled: process.env.NEXT_PUBLIC_ADS_ENABLED === '1',
   plausibleDomain: process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN ?? '',
