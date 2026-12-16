@@ -31,14 +31,10 @@ export function Footer() {
           <FooterCol title="Trust">
             <FooterLink href={routes.about()}>How we verify</FooterLink>
             <FooterLink href={routes.attributions()}>Attributions</FooterLink>
-            <FooterLink href={routes.disclosure()}>Disclosure</FooterLink>
           </FooterCol>
-
-          <FooterCol title="Legal">
-            <FooterLink href={routes.privacy()}>Privacy</FooterLink>
-            <FooterLink href="/terms">Terms</FooterLink>
-            <FooterLink href="/contact">Contact</FooterLink>
-          </FooterCol>
+          {/* Privacy / Terms / Contact / Disclosure linked to pages that did not
+              exist (404 on every page view). They return when the pages are
+              written with the owner's contact details — 2.0 roadmap Phase 1. */}
         </div>
 
         {/* Not decorative and not optional: OSM's ODbL and Wikivoyage's

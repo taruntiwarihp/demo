@@ -33,7 +33,7 @@
   --color-link: #4f46e5;
   --color-verified: #4d7c0f;
   --color-warn: #b45309;
-  --color-muted: #a79b8c;
+  --color-muted: #766a5d; /* ≥4.5:1 on sunk, canvas and surface (axe, 2026-12-16) */
 
   /* Fact-chip palette. Colour is never the only signal — every chip also
      carries its label — but the mapping is consistent site-wide. */
@@ -44,7 +44,7 @@
   --color-fact-amber-fg: #b24a00;
   --color-fact-amber-bd: #fbe0be;
   --color-fact-teal-bg: #e6faf7;
-  --color-fact-teal-fg: #00806f;
+  --color-fact-teal-fg: #007366;
   --color-fact-teal-bd: #c3efe8;
   --color-fact-red-bg: #ffeee9;
   --color-fact-red-fg: #c42b0c;
@@ -85,7 +85,7 @@
 [data-accent='places'] {
   --accent-50: #e6faf7;
   --accent-500: #0fb5a0;
-  --accent-700: #00806f;
+  --accent-700: #007366;
   --accent-900: #04463d;
   --accent-rgb: 15 181 160;
 }

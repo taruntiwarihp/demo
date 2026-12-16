@@ -46,7 +46,7 @@ export default async function AboutPage() {
             type of claim carries its own shelf life, printed on the chip itself.
           </p>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="How long each type of claim stays valid">
             <table className="w-full min-w-[520px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-line">

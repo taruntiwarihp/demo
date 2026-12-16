@@ -1,0 +1,14 @@
+# Keep the build context small and free of secrets and test tooling.
+# public/media/ is NOT ignored: the image serves those files.
+.git
+.claude
+.next
+node_modules
+tests
+logs
+docs
+pgdata
+.env
+.env.*
+*.log
+tsconfig.tsbuildinfo

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Fraunces, Geist } from 'next/font/google';
 import '@/styles/globals.css';
+import { ClientErrorReporter } from '@/components/ClientErrorReporter';
 import { env } from '@/lib/env';
 
 /**
@@ -75,7 +76,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN" className={`${fraunces.variable} ${geist.variable}`}>
       {/* data-accent is set per page by the accent provider; brand is the
           default so the chrome has a colour before any page decides. */}
-      <body data-accent="brand">{children}</body>
+      <body data-accent="brand">
+        {children}
+        <ClientErrorReporter />
+      </body>
     </html>
   );
 }

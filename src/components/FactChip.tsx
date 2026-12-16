@@ -27,7 +27,7 @@ export function FactChip({ fact, showTtl = false }: { fact: FactRef; showTtl?: b
       <span className="sr-only">{meta.label}: </span>
       {fact.value}
       {showTtl && (
-        <span aria-hidden className="ml-0.5 font-mono text-[11px] opacity-[0.62]">
+        <span aria-hidden className="ml-0.5 font-mono text-[11px]">
           {ttlLabel(fact.ttlDays)}
         </span>
       )}

@@ -1,6 +1,9 @@
 @AGENTS.md
 
-# Wandergrid
+# FactTrail (repo name: wandergrid)
+
+Live at **https://facttrailfacts.com** (www 301s to the apex; demo.evenstocks.com
+answers 410). Roadmap: `docs/FACTTRAIL_2.0_MASTER_PRODUCT_AND_TECHNICAL_ROADMAP.md`.
 
 India destination knowledge platform. Places, food, culture and experiences,
 city by city — every factual claim carries a source, a verification date and an
@@ -174,6 +177,40 @@ The server uses Docker — see `HANDOVER.md`.
 
 ---
 
+## Server operations (since 2026-12-15, roadmap Phase 0)
+
+The VM is shared with **EvenStocks** (paid, live users). FactTrail must never
+take its CPU, memory or AI quota.
+
+- **Compose = three files**:
+  `docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.server.yml`.
+  Hard limits there: app 1 CPU / 1.5 GB, postgres 1 CPU / 1 GB, redis 0.25 / 320 MB.
+- **Build** — compose v5 cannot build this image (`network: host` needs
+  `--allow`). Build with buildx using the build args from `compose config`:
+  `docker buildx build --load --network host --allow network.host -t wandergrid-app:candidate <args> .`
+  then `scripts/staging.sh up candidate`, run the tests, and only then
+  `docker tag wandergrid-app:candidate wandergrid-app:latest` +
+  `up -d --no-build --force-recreate app` + `scripts/prewarm-images.sh`.
+  Keep the previous image as `wandergrid-app:prev` for rollback.
+- **Pages render on first request** (ISR), not at build: `src/lib/prerender.ts`.
+  `PRERENDER_ALL=1` at build restores full pre-rendering. The build still
+  reads the DB for the few static pages (home, /india, sitemap).
+- **Staging**: `scripts/staging.sh refresh-db | refresh-cache | up [tag] | down`
+  → `127.0.0.1:3310`, own DB `facttrail_staging`, own image-cache volume.
+- **Tests**: `cd tests && npx vitest run` (unit) and `npx playwright test`
+  (browser smoke on staging; `BASE_URL=` to point elsewhere). Playwright is
+  pinned to 1.60.0 to reuse the browsers already in `~/.cache/ms-playwright`.
+  `tests/` is excluded from the app tsconfig and from the Docker context.
+- **Backups**: `scripts/backup.sh` nightly 20:30 UTC → `gdrive:facttrail-backups/`
+  (verified dump, 14 days + weekly, media weekly). `scripts/restore-drill.sh`
+  on the 1st of each month. Logs in `logs/`.
+- **Monitoring**: `scripts/healthcheck.sh` every 5 min (site, app, containers,
+  disk ≥ 85 %). Alerts go to the admin only, once per state change, through
+  EvenStocks' fail-closed `_notify_whatsapp.sh`. Browser errors are logged by
+  `/api/client-error`: `docker logs wandergrid-app 2>&1 | grep '\[client-error\]'`.
+- **AI jobs** (from Phase 3) never use the EvenStocks Claude subscription
+  without the owner's decision (roadmap §23), and never run on a short timer.
+
 ## State of play
 
 Local is complete and verified: 84 pre-rendered pages, 8 cities, 32 entries,
@@ -183,12 +220,13 @@ errors across 44 routes.
 
 Known gaps, stated plainly:
 
-- **The Docker path has never been executed.** Docker Desktop is broken on the
-  development machine, so the Dockerfile, compose overlay, nginx config and
-  `deploy.sh` are written carefully but unproven. Expect to debug them on the
-  first deploy. `HANDOVER.md` covers it.
+- **`scripts/deploy.sh` assumes the bundled nginx and two compose files** —
+  do not run it on this server; use the build steps above.
 - **8 of the 20 launch cities.** Target is 20 cities / 200–300 places /
   60–100 food entries.
-- **No automated tests.** Verification so far has been manual browser passes.
+- **Privacy / Terms / Contact / Disclosure pages do not exist** — the footer
+  links were removed (they 404ed); they return with the owner's contact details.
+- **`fact_sources` is empty** — facts reach their sources another way; check
+  before building the Phase 3 corroboration logic on that table.
 - **No Pexels/Unsplash keys.** Wikimedia covers monuments well and food poorly;
   those adapters are written and waiting on credentials.

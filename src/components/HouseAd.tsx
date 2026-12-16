@@ -10,7 +10,7 @@
  * real unit later moves nothing on the page.
  */
 
-export type HouseBrand = 'evenstocks' | 'astrograva';
+export type HouseBrand = 'evenstocks';
 
 const UTM = 'utm_source=facttrail&utm_medium=house_ad';
 
@@ -43,41 +43,9 @@ const BRANDS: Record<
     ctaBg: '#22c55e',
     ctaFg: '#06240f',
   },
-  astrograva: {
-    href: `https://astrograva.com/?${UTM}`,
-    name: 'Astrograva',
-    headline: 'Talk to the stars',
-    body: 'Chat with AI astrologers, ask AI Guru Ji and read your daily horoscope — in English or हिंदी.',
-    cta: 'Visit Astrograva',
-    bg: 'radial-gradient(120% 140% at 85% 10%, #3b1d6e 0%, #1c0f3d 55%, #0e0824 100%)',
-    fg: '#fbe7ae',
-    soft: 'rgba(251,231,174,0.8)',
-    ctaBg: 'linear-gradient(135deg, #fbe7ae, #c8932e)',
-    ctaFg: '#1c0f3d',
-  },
 };
 
-/** The "Celestial Crescent" mark, copied from astrograva's Logo.jsx. */
-function AstrogravaMark() {
-  return (
-    <svg viewBox="0 0 64 64" width={40} height={40} aria-hidden>
-      <defs>
-        <linearGradient id="wg-astro-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FBE7AE" />
-          <stop offset="1" stopColor="#C8932E" />
-        </linearGradient>
-      </defs>
-      <path d="M15 34 A 17 17 0 0 0 49 34" fill="none" stroke="url(#wg-astro-g)" strokeWidth={5} strokeLinecap="round" />
-      <path
-        d="M32 9 C33.2 17.5 34.5 18.8 43 20 C34.5 21.2 33.2 22.5 32 31 C30.8 22.5 29.5 21.2 21 20 C29.5 18.8 30.8 17.5 32 9 Z"
-        fill="url(#wg-astro-g)"
-      />
-    </svg>
-  );
-}
-
-function Mark({ brand }: { brand: HouseBrand }) {
-  if (brand === 'astrograva') return <AstrogravaMark />;
+function Mark() {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- 32 KB local logo, no optimiser round-trip needed
     <img src="/house-ads/evenstocks.png" alt="" width={40} height={40} className="rounded-lg bg-white p-1" />
@@ -101,7 +69,7 @@ export function HouseAd({ brand, className = '' }: { brand: HouseBrand; classNam
         Ad
       </span>
       <span className="flex items-center gap-3">
-        <Mark brand={brand} />
+        <Mark />
         <span className="text-[15px] font-semibold tracking-[0.01em]">{b.name}</span>
       </span>
       <span className="block font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] md:text-[26px]">

@@ -1,0 +1,16 @@
+{
+  "name": "facttrail-tests",
+  "private": true,
+  "description": "Unit (vitest) and browser smoke (Playwright) tests for FactTrail. Kept apart from the app so test tooling never enters the production image.",
+  "type": "module",
+  "scripts": {
+    "unit": "vitest run",
+    "e2e": "playwright test",
+    "all": "vitest run && playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@playwright/test": "1.60.0",
+    "vitest": "3.2.4"
+  }
+}

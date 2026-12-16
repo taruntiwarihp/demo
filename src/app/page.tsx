@@ -178,9 +178,8 @@ export default async function HomePage() {
       )}
 
       {/* ── ads ───────────────────────────────────────────────────────────── */}
-      <section className="wg-shell grid grid-cols-[minmax(0,1fr)] gap-x-4 pb-8 md:grid-cols-2 md:pb-16">
+      <section className="wg-shell pb-8 md:pb-16">
         <AdSlot name="in-article" brand="evenstocks" className="!my-0 md:!my-0" />
-        <AdSlot name="in-article" brand="astrograva" className="mt-4 !mb-0 md:!my-0" />
       </section>
 
       {/* ── trust ribbon ────────────────────────────────────────────────── */}

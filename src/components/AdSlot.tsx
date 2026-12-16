@@ -30,9 +30,9 @@ const SIZES: Record<SlotName, { mobile: number; desktop: number; label: string }
 /** Which house ad fills a slot while AdSense is off; `brand` on the slot overrides. */
 const HOUSE: Record<SlotName, HouseBrand> = {
   'in-article': 'evenstocks',
-  'listing-inline': 'astrograva',
-  sidebar: 'astrograva',
-  footer: 'astrograva',
+  'listing-inline': 'evenstocks',
+  sidebar: 'evenstocks',
+  footer: 'evenstocks',
 };
 
 export function AdSlot({
