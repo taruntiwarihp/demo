@@ -1268,6 +1268,13 @@ time with `SET lock_timeout='5s'` (a lesson from EvenStocks).
 
 ## 23. Decisions requiring owner approval
 
+**Decided by the owner on 2026-12-16:**
+- **Item 1, review mode:** option (b). The owner reviews the first 200 pages, then a 10 % sample plus every high-risk page.
+- **Item 2, AI compute:** the **Claude CLI with Sonnet**, on the existing subscription, not the API. Batches run at night in small chunks and pause when the plan's allowance is low, so EvenStocks keeps priority. The Batch API costs in §8.2 therefore do not apply. Opus judging also moves to the CLI.
+- **Item 3, country order:** India first, then the UAE, Thailand, Singapore and Vietnam.
+- **Item 10, spend cap:** not needed, because no API is used.
+
+
 1. **Review mode for AI pages.** Google says AI content should be manually fact-checked
    (§3.3).
    - **(a)** A person reviews every page before indexing (safest, slow).
