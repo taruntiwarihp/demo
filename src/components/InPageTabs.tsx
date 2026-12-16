@@ -21,18 +21,27 @@ export function InPageTabs({
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
-    const els = shown.map((i) => document.getElementById(i.id)).filter((e): e is HTMLElement => !!e);
-    if (els.length === 0) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      // A section counts as "being read" once it crosses the upper third.
-      { rootMargin: '-140px 0px -60% 0px' },
-    );
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    const ids = shown.map((i) => i.id);
+    let raf = 0;
+    // Active = the last section whose top has passed just under the tab bar.
+    const update = () => {
+      raf = 0;
+      let current: string | null = null;
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 170) current = id;
+      }
+      setActive(current);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ids are static per page
   }, []);
 

@@ -144,7 +144,14 @@ test('city map loads pins and the list stays complete', async ({ page }) => {
   const rows = await list.getByRole('listitem').count();
   expect(rows).toBeGreaterThan(1);
   await expect(page.locator('.ft-pin')).toHaveCount(rows, { timeout: 20_000 });
-  await expect(page.getByText(/OpenStreetMap/).first()).toBeVisible({ timeout: 20_000 });
+  // The map must really draw: "Loading map…" goes away only on MapLibre's
+  // load event, and the attribution must be the map's own (not the footer's).
+  await expect(page.getByText('Loading map…')).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
+  // The map must have real size (a 0-px map "loads" but shows nothing).
+  const box = await page.locator('.maplibregl-canvas').boundingBox();
+  expect(box!.height).toBeGreaterThan(200);
+  await expect(page.locator('.ft-pin').first()).toBeVisible();
 });
 
 test('map code is not loaded on pages without a map', async ({ page }) => {

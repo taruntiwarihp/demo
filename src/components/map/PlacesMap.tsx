@@ -112,7 +112,11 @@ export function PlacesMap({ points, label }: { points: MapPoint[]; label: string
         role="region"
         aria-label={`Map of ${label}`}
       >
-        <div ref={mapEl} className="absolute inset-0" />
+        {/* MapLibre's CSS sets .maplibregl-map { position: relative } and loads
+            last, so the map element itself must not rely on absolute sizing. */}
+        <div className="absolute inset-0">
+          <div ref={mapEl} className="h-full w-full" />
+        </div>
         {status !== 'ready' && (
           <p className="absolute inset-0 grid place-items-center px-6 text-center text-[14px] text-ink-soft" aria-live="polite">
             {status === 'failed'

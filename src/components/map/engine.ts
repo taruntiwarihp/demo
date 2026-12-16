@@ -7,6 +7,9 @@
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+// See scripts/copy-vendor.mjs: the worker is served from /vendor, versioned.
+maplibregl.setWorkerUrl(`/vendor/maplibre-gl-worker-${maplibregl.getVersion()}.mjs`);
+
 export { maplibregl };
 
 /**
