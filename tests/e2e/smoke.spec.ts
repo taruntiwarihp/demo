@@ -20,6 +20,7 @@ const PAGES = [
   '/search?q=jaipur',
   '/about',
   '/attributions',
+  '/saved',
 ];
 
 async function scrollThrough(page: Page) {
@@ -94,4 +95,79 @@ test('client error intake accepts a report', async ({ request }) => {
     data: { kind: 'error', message: 'smoke-test report (ignore)', path: '/smoke' },
   });
   expect(res.status()).toBe(204);
+});
+
+test('save a place, see it on /saved, remove it', async ({ page }) => {
+  await page.goto('/india/rajasthan/jaipur/places/amer-fort');
+  const save = page.getByRole('button', { name: /^(♡ )?Save$/ });
+  await save.click();
+  await expect(page.getByRole('button', { name: /Saved/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/saved');
+  await expect(page.getByRole('link', { name: 'Amer Fort' })).toBeVisible();
+  await page.getByRole('button', { name: /Remove/ }).click();
+  await expect(page.getByText('Nothing saved yet.')).toBeVisible();
+});
+
+test('fact chip opens when it was checked', async ({ page }) => {
+  await page.goto('/india/rajasthan/jaipur/places/amer-fort');
+  const chip = page.getByRole('button', { name: /show when this was checked/ }).first();
+  await chip.click();
+  const panel = page.getByRole('dialog');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('Checked')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});
+
+test('bottom bar shows on phones only and never covers the footer', async ({ page }, info) => {
+  await page.goto('/india/rajasthan/jaipur');
+  const bar = page.getByRole('navigation', { name: 'Main' }).last();
+  if (info.project.name.startsWith('mobile')) {
+    await expect(bar).toBeVisible();
+    // `instant`: the site sets smooth scrolling, which would still be moving here.
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    await page.waitForTimeout(300);
+    const footer = await page.getByRole('contentinfo').boundingBox();
+    const barBox = await bar.boundingBox();
+    const vh = page.viewportSize()!.height;
+    // Scrolled to the end, the footer's last pixel sits above the bar.
+    expect(footer!.y + footer!.height).toBeLessThanOrEqual(vh - barBox!.height + 2); // sub-pixel rounding
+  } else {
+    await expect(page.locator('nav[aria-label="Main"].fixed')).toBeHidden();
+  }
+});
+
+test('city map loads pins and the list stays complete', async ({ page }) => {
+  await page.goto('/india/rajasthan/jaipur');
+  const list = page.getByRole('list', { name: /Places on the map of Jaipur/ });
+  await list.scrollIntoViewIfNeeded();
+  const rows = await list.getByRole('listitem').count();
+  expect(rows).toBeGreaterThan(1);
+  await expect(page.locator('.ft-pin')).toHaveCount(rows, { timeout: 20_000 });
+  await expect(page.getByText(/OpenStreetMap/).first()).toBeVisible({ timeout: 20_000 });
+});
+
+test('map code is not loaded on pages without a map', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('response', (r) => r.url().includes('/_next/static/') && scripts.push(r.url()));
+  await page.goto('/india/rajasthan/jaipur/places/amer-fort');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(1500);
+  expect(await page.locator('.maplibregl-map').count()).toBe(0);
+  expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
+});
+
+test('report an error: too short is refused, a real report is thanked', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'writes a row; once per run is enough');
+  await page.goto('/india/rajasthan/jaipur/places/amer-fort');
+  await page.getByText('Spotted a mistake?').click();
+  const box = page.getByLabel('What is wrong?');
+  // Bypass the browser's own minlength check to reach the server's.
+  await box.evaluate((el) => el.removeAttribute('minlength'));
+  await box.fill('short');
+  await page.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: '10 characters' })).toBeVisible();
+  await box.fill('[smoke-test] the ticket price looks out of date');
+  await page.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByRole('status')).toContainText('Thank you');
 });

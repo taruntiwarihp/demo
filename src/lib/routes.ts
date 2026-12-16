@@ -61,6 +61,7 @@ export const routes = {
   search: (q: string) => `/search?q=${encodeURIComponent(q)}`,
   about: () => '/about',
   attributions: () => '/attributions',
+  saved: () => '/saved',
   privacy: () => '/privacy',
   disclosure: () => '/disclosure',
   admin: {

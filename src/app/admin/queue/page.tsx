@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { and, asc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { cities, entities, entityImages, facts, images } from '@/db/schema';
+import { cities, entities, entityImages, errorReports, facts, images } from '@/db/schema';
+import { setReportStatus } from '@/app/admin/actions';
 import { getSession } from '@/lib/auth';
 import { routes } from '@/lib/routes';
 import { formatDate } from '@/lib/format';
@@ -24,7 +25,7 @@ export default async function QueuePage() {
   const session = await getSession();
   if (!session) redirect(routes.admin.login());
 
-  const [awaitingReview, lapsed, unillustrated] = await Promise.all([
+  const [awaitingReview, lapsed, unillustrated, reports] = await Promise.all([
     db
       .select({
         id: entities.id,
@@ -69,6 +70,22 @@ export default async function QueuePage() {
         ),
       )
       .limit(50),
+
+    db
+      .select({
+        id: errorReports.id,
+        pagePath: errorReports.pagePath,
+        message: errorReports.message,
+        contact: errorReports.contact,
+        createdAt: errorReports.createdAt,
+        entityId: errorReports.entityId,
+        entityName: entities.name,
+      })
+      .from(errorReports)
+      .leftJoin(entities, eq(entities.id, errorReports.entityId))
+      .where(eq(errorReports.status, 'new'))
+      .orderBy(desc(errorReports.createdAt))
+      .limit(50),
   ]);
 
   return (
@@ -77,6 +94,58 @@ export default async function QueuePage() {
         title="Approval queue"
         subtitle="Work waiting on a person, most urgent first. A lapsed claim is already hidden from the live page — the entry is thinner than it looks until someone re-checks it."
       />
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-[16px] font-semibold">
+          Reader reports
+          <span className="ml-2 text-[13px] font-normal text-ink-soft">{reports.length} open</span>
+        </h2>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Page</Th>
+              <Th>What the reader says</Th>
+              <Th>Reply to</Th>
+              <Th>Sent</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {reports.length === 0 ? (
+              <EmptyRow colSpan={5}>No open reports from readers.</EmptyRow>
+            ) : (
+              reports.map((r) => (
+                <tr key={r.id}>
+                  <Td>
+                    {r.entityId ? (
+                      <Link href={routes.admin.entity(r.entityId)} className="font-medium hover:underline">
+                        {r.entityName}
+                      </Link>
+                    ) : (
+                      <a href={r.pagePath} className="font-medium hover:underline">
+                        {r.pagePath}
+                      </a>
+                    )}
+                  </Td>
+                  <Td className="max-w-[48ch] whitespace-pre-wrap text-[13px]">{r.message}</Td>
+                  <Td className="text-[13px] text-ink-soft">{r.contact ?? '—'}</Td>
+                  <Td className="text-[13px] text-ink-soft">{formatDate(r.createdAt)}</Td>
+                  <Td>
+                    <div className="flex gap-2">
+                      <form action={setReportStatus.bind(null, r.id, 'fixed')}>
+                        <button className="text-[12px] text-link underline underline-offset-2">Fixed</button>
+                      </form>
+                      <form action={setReportStatus.bind(null, r.id, 'rejected')}>
+                        <button className="text-[12px] text-ink-soft underline underline-offset-2">Reject</button>
+                      </form>
+                    </div>
+                  </Td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </Table>
+      </section>
 
       <section className="mb-8">
         <h2 className="mb-3 text-[16px] font-semibold">

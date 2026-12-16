@@ -51,6 +51,7 @@ export interface FactRef {
   numericValue: number | null;
   ttlDays: number;
   expiresAt: Date;
+  verifiedAt: Date;
   confidence: 'high' | 'medium' | 'low';
 }
 
@@ -325,6 +326,48 @@ export async function getEntityCards(opts: {
   }));
 }
 
+/** One pin on a map. Published entities with coordinates only (rule 1). */
+export interface MapPoint {
+  id: number;
+  name: string;
+  slug: string;
+  category: Category;
+  typeLabel: string;
+  citySlug: string;
+  stateSlug: string;
+  lat: number;
+  lon: number;
+}
+
+export async function getMapPoints(opts: { cityId: number; limit?: number }): Promise<MapPoint[]> {
+  const rows = await db
+    .select({
+      id: entities.id,
+      name: entities.name,
+      slug: entities.slug,
+      category: entities.category,
+      typeLabel: entities.typeLabel,
+      citySlug: cities.slug,
+      stateSlug: states.slug,
+      lat: entities.lat,
+      lon: entities.lon,
+    })
+    .from(entities)
+    .innerJoin(cities, eq(cities.id, entities.cityId))
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .where(
+      and(
+        eq(entities.state, 'published'),
+        eq(entities.cityId, opts.cityId),
+        isNotNull(entities.lat),
+        isNotNull(entities.lon),
+      ),
+    )
+    .orderBy(desc(entities.popularity), asc(entities.name))
+    .limit(opts.limit ?? 200);
+  return rows.map((r) => ({ ...r, category: r.category as Category, lat: r.lat!, lon: r.lon! }));
+}
+
 /** Live facts only. `gt(expiresAt, now())` is rule 2, in one place. */
 export async function getFactsFor(entityIds: number[]): Promise<Map<number, FactRef[]>> {
   const out = new Map<number, FactRef[]>();
@@ -346,6 +389,7 @@ export async function getFactsFor(entityIds: number[]): Promise<Map<number, Fact
       numericValue: f.numericValue,
       ttlDays: f.ttlDays,
       expiresAt: f.expiresAt,
+      verifiedAt: f.verifiedAt,
       confidence: f.confidence,
     });
     out.set(f.entityId, list);

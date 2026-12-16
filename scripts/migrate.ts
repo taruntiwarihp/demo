@@ -1,7 +1,8 @@
 import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Pool } from 'pg';
+import pg from 'pg'; // default import: works under both tsx and plain node (pg is CommonJS)
+const { Pool } = pg;
 
 /**
  * Applies every pending migration in src/db/migrations, in order, inside a

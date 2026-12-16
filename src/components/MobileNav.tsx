@@ -73,7 +73,7 @@ export function MobileNav({ showSearch }: { showSearch: boolean }) {
           ref={panelRef}
           className="wg-anim-up fixed inset-x-0 top-[64px] z-40 border-b border-line bg-canvas shadow-lift"
         >
-          <nav className="wg-shell flex flex-col gap-1 py-4" aria-label="Main">
+          <nav className="wg-shell flex flex-col gap-1 py-4" aria-label="Menu">
             {showSearch && (
               <Link
                 href="/search"
@@ -84,6 +84,7 @@ export function MobileNav({ showSearch }: { showSearch: boolean }) {
             )}
             <SheetLink href={routes.india()}>India</SheetLink>
             <SheetLink href={routes.themes()}>Themes</SheetLink>
+            <SheetLink href={routes.saved()}>Saved</SheetLink>
             <SheetLink href={routes.about()}>How we verify</SheetLink>
             <SheetLink href={routes.attributions()}>Attributions</SheetLink>
           </nav>

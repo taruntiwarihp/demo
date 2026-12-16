@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import { formatDate } from '@/lib/format';
+import { routes } from '@/lib/routes';
 
 export interface SourceRow {
   id: number;
@@ -20,7 +22,7 @@ export function SourceList({ sources }: { sources: SourceRow[] }) {
   if (sources.length === 0) return null;
 
   return (
-    <section aria-labelledby="sources-heading" className="wg-card p-5">
+    <section id="sources" aria-labelledby="sources-heading" className="wg-card scroll-mt-24 p-5">
       <h2 id="sources-heading" className="wg-eyebrow text-muted">
         Sources
       </h2>
@@ -57,6 +59,12 @@ export function SourceList({ sources }: { sources: SourceRow[] }) {
 
       <p className="wg-mono mt-4 border-t border-line pt-3 leading-relaxed text-muted">
         Geodata © OpenStreetMap contributors, ODbL. Some text from Wikivoyage under CC-BY-SA 3.0.
+      </p>
+      <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+        Every fact here has a source and a date, and is hidden once it is too old to trust.{' '}
+        <Link href={routes.about()} className="font-semibold text-link underline underline-offset-2">
+          How we check facts
+        </Link>
       </p>
     </section>
   );

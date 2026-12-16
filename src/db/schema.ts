@@ -374,6 +374,26 @@ export const auditLog = pgTable('audit_log', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('audit_created_idx').on(t.createdAt)]);
 
+/* ───────────────────────── reader error reports ─────────────────────────
+   "Report an error" on public pages (2.0 roadmap Phase 1). No account and no
+   raw IP: `ipHash` is a salted hash, kept only to rate-limit abuse. Each row is
+   an editor task; nothing here changes a page by itself. */
+
+export const errorReports = pgTable('error_reports', {
+  id: serial('id').primaryKey(),
+  entityId: integer('entity_id').references(() => entities.id, { onDelete: 'set null' }),
+  pagePath: varchar('page_path', { length: 512 }).notNull(),
+  message: text('message').notNull(),
+  contact: varchar('contact', { length: 200 }),
+  status: varchar('status', { length: 16 }).notNull().default('new'), // new | fixed | rejected
+  ipHash: varchar('ip_hash', { length: 64 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+}, (t) => [
+  index('error_reports_status_idx').on(t.status, t.createdAt),
+  index('error_reports_ip_idx').on(t.ipHash, t.createdAt),
+]);
+
 /* ───────────────────────── relations ───────────────────────── */
 
 export const statesRelations = relations(states, ({ one, many }) => ({

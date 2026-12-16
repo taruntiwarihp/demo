@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { clientIp } from '@/lib/client-ip';
 import { z } from 'zod';
 
 /**
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
   const raw = await req.text();
   if (raw.length > 4096) return noContent();
 
-  const ip = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  const ip = clientIp(req.headers);
   if (!allow(ip)) return noContent();
 
   let parsed: z.infer<typeof Report>;

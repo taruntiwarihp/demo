@@ -32,14 +32,9 @@ export function Header({
           </Link>
 
           <nav aria-label="Categories" className="hidden items-center gap-1 md:flex">
-            <HeaderLink href="/themes">Themes</HeaderLink>
+            <HeaderLink href={routes.themes()}>Themes</HeaderLink>
             <HeaderLink href={routes.india()}>India</HeaderLink>
-            <span className="ml-1 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[15px] text-muted">
-              Shopping &amp; Style
-              <span className="rounded-full border border-line bg-sunk px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider">
-                v2
-              </span>
-            </span>
+            <HeaderLink href={routes.saved()}>Saved</HeaderLink>
           </nav>
 
           <div className="flex-1" />

@@ -10,6 +10,8 @@ import { SourceList } from '@/components/SourceList';
 import { RailCard } from '@/components/cards';
 import { SectionHeading, HeroBreadcrumbs, VerifiedBadge } from '@/components/primitives';
 import { AdSlot } from '@/components/AdSlot';
+import { SaveButton } from '@/components/SaveButton';
+import { ReportError } from '@/components/ReportError';
 import { JsonLd, breadcrumbLd, entityLd, faqLd } from '@/lib/structured-data';
 import { countVerifiedFacts, getEntity, getAllPublishedPaths } from '@/lib/queries';
 import { CATEGORY_META, isCategory, routes } from '@/lib/routes';
@@ -128,6 +130,14 @@ export default async function EntityPage({ params }: Props) {
               <VerifiedBadge date={formatDate(entity.lastVerifiedAt)} sources={entity.sources.length} />
             )}
             {entity.address && <p className="text-[14px] text-canvas/80">{entity.address}</p>}
+            <SaveButton
+              item={{
+                href: routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug),
+                name: entity.name,
+                place: `${entity.cityName} · ${entity.typeLabel}`,
+                image: entity.hero ? `/_next/image?url=${encodeURIComponent(entity.hero.url)}&w=256&q=70` : undefined,
+              }}
+            />
           </div>
         </div>
       </section>
@@ -137,7 +147,7 @@ export default async function EntityPage({ params }: Props) {
         <section className="border-b border-line bg-surface">
           <div className="wg-shell py-5">
             <h2 className="sr-only">Verified facts</h2>
-            <FactChipRow facts={entity.facts} showTtl />
+            <FactChipRow facts={entity.facts} showTtl detail />
           </div>
         </section>
       )}
@@ -179,6 +189,7 @@ export default async function EntityPage({ params }: Props) {
         {/* ── sidebar ───────────────────────────────────────────────────── */}
         <aside className="flex flex-col gap-5 lg:sticky lg:top-[96px] lg:self-start">
           <SourceList sources={entity.sources} />
+          <ReportError path={routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug)} entityId={entity.id} />
 
           {entity.nearby.length > 0 && (
             <section aria-labelledby="nearby-heading" className="wg-card p-5">

@@ -404,6 +404,32 @@
   }
 }
 
+/* ── map pins (PlacesMap) ───────────────────────────────────────────────── */
+
+.ft-pin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  background: var(--accent-700);
+  color: #fff;
+  font: 700 13px/1 var(--font-sans);
+  box-shadow: 0 2px 6px rgb(26 20 16 / 0.3);
+  cursor: pointer;
+  transition: transform 150ms ease-out;
+}
+
+.ft-pin.is-active,
+.ft-pin:hover,
+.ft-pin:focus-visible {
+  transform: scale(1.25);
+  z-index: 2;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-500), 0 4px 10px rgb(26 20 16 / 0.35);
+}
+
 /* ── print ───────────────────────────────────────────────────────────────── */
 
 @media print {

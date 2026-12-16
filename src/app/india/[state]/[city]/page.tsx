@@ -7,7 +7,9 @@ import { EntityCard, CityCard } from '@/components/cards';
 import { SectionHeading, HeroBreadcrumbs, AnswerBox, EmptyState, PillLink } from '@/components/primitives';
 import { AdSlot } from '@/components/AdSlot';
 import { JsonLd, breadcrumbLd, cityLd } from '@/lib/structured-data';
-import { countVerifiedFacts, getCities, getCity, getEntityCards, getAllPublishedPaths } from '@/lib/queries';
+import { countVerifiedFacts, getCities, getCity, getEntityCards, getAllPublishedPaths, getMapPoints } from '@/lib/queries';
+import { PlacesMap } from '@/components/map/PlacesMap';
+import { InPageTabs } from '@/components/InPageTabs';
 import { CATEGORY_META, routes, type Category } from '@/lib/routes';
 import { pluralise } from '@/lib/format';
 import { buildTimeParams } from '@/lib/prerender';
@@ -50,10 +52,11 @@ export default async function CityPage({ params }: Props) {
   const city = await getCity(state, citySlug);
   if (!city) notFound();
 
-  const [top, alsoIn, verifiedCount] = await Promise.all([
+  const [top, alsoIn, verifiedCount, mapPoints] = await Promise.all([
     getEntityCards({ cityId: city.id, limit: 8 }),
     getCities({ stateId: city.stateId, limit: 6 }),
     countVerifiedFacts(),
+    getMapPoints({ cityId: city.id }),
   ]);
 
   const liveCategories = (Object.keys(CATEGORY_META) as Category[]).filter(
@@ -108,6 +111,17 @@ export default async function CityPage({ params }: Props) {
         </div>
       </section>
 
+      <InPageTabs
+        label={`Sections of the ${city.name} guide`}
+        items={[
+          { id: 'cover', label: 'Overview', show: liveCategories.length > 0 },
+          { id: 'top-picks', label: 'Top picks', show: top.length > 0 },
+          { id: 'map', label: 'Map', show: mapPoints.length > 1 },
+          { id: 'neighbourhoods', label: 'Neighbourhoods', show: city.neighbourhoods.length > 0 },
+          { id: 'nearby-cities', label: `More in ${city.stateName}`, show: alsoIn.some((c) => c.id !== city.id) },
+        ]}
+      />
+
       <div className="wg-shell py-12 md:py-16">
         {city.intro && (
           <div className="mb-12 max-w-[72ch]">
@@ -117,7 +131,7 @@ export default async function CityPage({ params }: Props) {
 
         {/* ── category cards ────────────────────────────────────────────── */}
         {liveCategories.length > 0 ? (
-          <section className="mb-14">
+          <section id="cover" className="mb-14 scroll-mt-32">
             <SectionHeading title={`What we cover in ${city.name}`} />
             <div className="grid gap-4 sm:grid-cols-2">
               {liveCategories.map((cat) => (
@@ -141,7 +155,7 @@ export default async function CityPage({ params }: Props) {
 
         {/* ── top picks ─────────────────────────────────────────────────── */}
         {top.length > 0 && (
-          <section className="mb-14">
+          <section id="top-picks" className="mb-14 scroll-mt-32">
             <SectionHeading
               title="Top picks"
               meta={`${pluralise(top.length, 'entry', 'entries')}, ranked by how often people look for them`}
@@ -154,11 +168,19 @@ export default async function CityPage({ params }: Props) {
           </section>
         )}
 
+        {/* ── on the map ────────────────────────────────────────────────── */}
+        {mapPoints.length > 1 && (
+          <section id="map" className="mb-14 scroll-mt-32">
+            <SectionHeading title="On the map" meta={`Every place we cover in ${city.name}`} />
+            <PlacesMap points={mapPoints} label={city.name} />
+          </section>
+        )}
+
         <AdSlot name="in-article" />
 
         {/* ── neighbourhoods ────────────────────────────────────────────── */}
         {city.neighbourhoods.length > 0 && (
-          <section className="mb-14">
+          <section id="neighbourhoods" className="mb-14 scroll-mt-32">
             <SectionHeading title="Neighbourhoods" meta="Where the entries above actually are" />
             <ul className="flex flex-wrap gap-2">
               {city.neighbourhoods.map((n) => (
@@ -174,7 +196,7 @@ export default async function CityPage({ params }: Props) {
 
         {/* ── also in state ─────────────────────────────────────────────── */}
         {alsoIn.filter((c) => c.id !== city.id).length > 0 && (
-          <section>
+          <section id="nearby-cities" className="scroll-mt-32">
             <SectionHeading title={`Also in ${city.stateName}`} />
             <ul className="wg-rail">
               {alsoIn

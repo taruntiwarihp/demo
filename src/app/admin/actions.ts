@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
-import { auditLog, entities, facts, images, sourceRegistry } from '@/db/schema';
+import { auditLog, entities, errorReports, facts, images, sourceRegistry } from '@/db/schema';
 import { canPublish, canClearImages, can, destroySession, getSession, login } from '@/lib/auth';
 import { FACT_TYPES, expiryFor, parseNumeric, type FactTypeKey } from '@/lib/facts';
 import { invalidateGazetteer } from '@/lib/search';
@@ -250,4 +250,15 @@ export async function toggleSource(sourceId: number, enabled: boolean) {
     id: sourceId,
   });
   revalidatePath(routes.admin.sources());
+}
+
+/** Close a reader's "Report an error" item. The page itself is fixed in the entity editor. */
+export async function setReportStatus(reportId: number, status: 'fixed' | 'rejected') {
+  const session = await requireRole('writer');
+  await db
+    .update(errorReports)
+    .set({ status, resolvedAt: new Date() })
+    .where(eq(errorReports.id, reportId));
+  await audit(session.userId, `report.${status}`, { table: 'error_reports', id: reportId }, {});
+  revalidatePath(routes.admin.queue());
 }
