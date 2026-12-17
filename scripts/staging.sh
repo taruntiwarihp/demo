@@ -10,6 +10,9 @@
 #   scripts/staging.sh down               stop it
 #   scripts/staging.sh status
 #
+# Parallel work: set STAGING_DB / STAGING_NAME / STAGING_PORT / STAGING_CACHE_VOL
+# to give each worktree its own copy (see scripts/candidate.sh).
+#
 # Staging = a separate database (facttrail_staging) inside the same Postgres
 # container + one app container on 127.0.0.1:3310 (loopback only; reach it
 # with an SSH tunnel). Small limits so it never competes with EvenStocks.
@@ -17,13 +20,13 @@
 # =============================================================================
 set -euo pipefail
 
-REPO=/home/Tarun/dev/wandergrid
+REPO=$(cd "$(dirname "$0")/.." && pwd)   # works from a git worktree too
 PG=wandergrid-postgres
-DB=facttrail_staging
-NAME=facttrail-staging
-PORT=3310
+DB=${STAGING_DB:-facttrail_staging}
+NAME=${STAGING_NAME:-facttrail-staging}
+PORT=${STAGING_PORT:-3310}
 NET=wandergrid_default
-CACHE_VOL=facttrail_staging_next_cache
+CACHE_VOL=${STAGING_CACHE_VOL:-facttrail_staging_next_cache}
 COMPOSE="docker compose -f $REPO/docker-compose.yml -f $REPO/docker-compose.prod.yml -f $REPO/docker-compose.server.yml"
 
 # The live app's environment, pointed at the staging database.
