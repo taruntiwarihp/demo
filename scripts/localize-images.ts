@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile, stat } from 'node:fs/promises';
+import { mkdir, writeFile, stat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { eq, isNotNull, isNull, and, or } from 'drizzle-orm';
 import { db, pool } from '../src/db';
@@ -31,6 +31,14 @@ import { images } from '../src/db/schema';
 const REHOSTABLE = ['wikimedia', 'openverse', 'own', 'commissioned'] as const;
 const MEDIA_DIR = path.join(process.cwd(), 'public', 'media');
 const DRY = process.argv.includes('--dry');
+/** FactTrail's share of the shared VM's disk for re-hosted media (owner rule, Phase 4: 8 GB). */
+const CAP_BYTES = Number(process.env.FT_MEDIA_CAP_MB || 8192) * 1024 * 1024;
+
+async function dirBytes(dir: string): Promise<number> {
+  let total = 0;
+  for (const f of await readdir(dir)) total += (await stat(path.join(dir, f))).size;
+  return total;
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function extensionFor(url: string, contentType: string | null): string {
@@ -59,8 +67,14 @@ async function main() {
   if (DRY) { await pool.end(); return; }
 
   let done = 0, failed = 0, bytes = 0;
+  const startBytes = await dirBytes(MEDIA_DIR);
+  console.log(`[localize] public/media holds ${(startBytes / 1024 / 1024).toFixed(1)} MB; cap ${(CAP_BYTES / 1024 / 1024).toFixed(0)} MB`);
 
   for (const img of todo) {
+    if (startBytes + bytes >= CAP_BYTES) {
+      console.warn(`[localize] media cap reached: ${todo.length - done - failed} assets left hotlink-free but unhosted`);
+      break;
+    }
     try {
       const res = await fetch(img.originalUrl, {
         headers: { 'User-Agent': process.env.WIKIMEDIA_USER_AGENT ?? 'Wandergrid/0.1' },

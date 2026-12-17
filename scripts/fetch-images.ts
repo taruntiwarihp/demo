@@ -1,8 +1,11 @@
 import 'dotenv/config';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, pool } from '../src/db';
 import { cities, entities, entityImages, images, states } from '../src/db/schema';
 import { searchImages, storeImage, attachImage, availableProviders } from '../src/lib/images/acquire';
+import { wikimediaFile } from '../src/lib/images/providers/wikimedia';
 
 /**
  * Populate hero and gallery imagery for everything that has none.
@@ -12,6 +15,9 @@ import { searchImages, storeImage, attachImage, availableProviders } from '../sr
  *   npm run images:fetch -- --city jaipur
  *   npm run images:fetch -- --gallery    # also fill galleries, not just heroes
  *   npm run images:fetch -- --dry
+ *   npm run images:fetch -- --wave0      wave 0 (Phase 4): the target cities in data/india-wave0.json
+ *                                        and their draft places too; a place's own Wikidata image
+ *                                        (P18) is tried before a search
  *
  * Dry-run by default is deliberate for anything that writes; here the default
  * is live because the job only ever *adds* assets and never replaces a cleared
@@ -34,6 +40,13 @@ const DRY = flag('dry');
 const DO_GALLERY = flag('gallery');
 const ONLY_CITY = value('city');
 const LIMIT = Number(value('limit') ?? '0') || Infinity;
+const WAVE0 = flag('wave0');
+/** Unpublished entries that may get a hero in wave 0 (G6 needs one before an editor sees the page). */
+const WAVE0_STATES = ['published', 'research', 'draft', 'ai_draft', 'editor_review', 'approved'] as const;
+const WAVE0_GEONAMES: number[] = WAVE0
+  ? (JSON.parse(readFileSync(path.join(process.cwd(), 'data', 'india-wave0.json'), 'utf8')) as { cities: { geonamesId: number }[] })
+      .cities.map((c) => c.geonamesId)
+  : [];
 
 /** Rate-limit guard. Pexels allows 200/hour; this keeps us far under. */
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -104,7 +117,7 @@ async function main() {
     .innerJoin(states, eq(states.id, cities.stateId))
     .where(
       and(
-        eq(cities.state, 'published'),
+        WAVE0 ? inArray(cities.geonamesId, WAVE0_GEONAMES) : eq(cities.state, 'published'),
         sql`NOT EXISTS (
           SELECT 1 FROM entity_images ei JOIN images i ON i.id = ei.image_id
           WHERE ei.city_id = ${cities.id} AND ei.role = 'hero' AND i.cleared_at IS NOT NULL
@@ -146,6 +159,7 @@ async function main() {
       )`,
       // The signature dish is already a verified fact; reuse it rather than
       // inventing a second source of "what does this place look like".
+      imageFile: sql<string | null>`(${entities.attrs}->'discovery'->>'imageFile')`,
       signature: sql<string | null>`(
         SELECT f.value FROM facts f
         WHERE f.entity_id = ${entities.id} AND f.type = 'signature'
@@ -156,7 +170,9 @@ async function main() {
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .where(
       and(
-        eq(entities.state, 'published'),
+        WAVE0
+          ? and(inArray(entities.state, [...WAVE0_STATES]), inArray(cities.geonamesId, WAVE0_GEONAMES))
+          : eq(entities.state, 'published'),
         // Needs a hero, or — when filling galleries — has fewer than three
         // renderable gallery frames. Without the second clause a --gallery run
         // does nothing once every hero is in place.
@@ -205,6 +221,7 @@ async function main() {
       alt: `${e.name}, ${e.cityName}`,
       gallery: DO_GALLERY,
       hasHero: e.hasHero,
+      ownFile: e.imageFile,
     });
     done += 1;
     await sleep(1200);
@@ -216,8 +233,25 @@ async function main() {
 
 async function acquireFor(
   queries: string | string[],
-  opts: { entityId?: number; cityId?: number; label: string; alt: string; gallery?: boolean; hasHero?: boolean },
+  opts: { entityId?: number; cityId?: number; label: string; alt: string; gallery?: boolean; hasHero?: boolean; ownFile?: string | null },
 ) {
+  // The place's own image on Wikidata (P18) is the right photograph by definition;
+  // it still passes the Commons licence gate and the width floor.
+  if (opts.ownFile && !opts.hasHero && !opts.gallery) {
+    try {
+      const own = await wikimediaFile(opts.ownFile);
+      if (own) {
+        if (DRY) { console.log(`[images] ${opts.label}: would use its Wikidata image ${own.providerId} — ${own.license}`); return; }
+        const imageId = await storeImage(own, { autoClear: true });
+        await attachImage({ imageId, entityId: opts.entityId, cityId: opts.cityId, role: 'hero', altText: opts.alt });
+        console.log(`[images] ${opts.label}: hero ← its Wikidata image (${own.license})`);
+        return;
+      }
+      console.log(`[images] ${opts.label}: its Wikidata image is unusable (licence or size); searching`);
+    } catch (err) {
+      console.log(`[images] ${opts.label}: Wikidata image lookup failed (${(err as Error).message}); searching`);
+    }
+  }
   // Try each query in turn. A small restaurant usually has no photograph filed
   // under its own name, but its signature dish does — and a plate of mirchi
   // vada is a far better illustration of Shahi Samosa than a placeholder.

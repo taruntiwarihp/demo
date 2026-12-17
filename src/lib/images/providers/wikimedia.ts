@@ -149,49 +149,74 @@ export const wikimedia: Provider = {
     const out: ImageCandidate[] = [];
 
     for (const page of pages) {
-      const info = page.imageinfo?.[0];
-      if (!info) continue;
-      if (!info.mime.startsWith('image/')) continue;
-      if (info.mime === 'image/svg+xml') continue;
-      if (info.width < minWidth) continue;
-
-      const meta = info.extmetadata ?? {};
-      const license = stripHtml(meta.LicenseShortName?.value) ?? stripHtml(meta.License?.value);
-
-      // The gate. Unidentifiable licence means unusable, full stop.
-      if (!isAcceptable(license)) continue;
-
-      const author = stripHtml(meta.Artist?.value) ?? stripHtml(meta.Credit?.value);
-      const title = page.title.replace(/^File:/, '').replace(/\.(jpg|jpeg|png|webp)$/i, '');
-
-      out.push({
-        provider: 'wikimedia',
-        providerId: String(page.pageid),
-        // Commons originals are routinely 5,000px and 15MB. `thumburl` is
-        // their CDN resize at the width we asked for — taking `url` instead
-        // means every page pulls a print-resolution master through the image
-        // optimiser on first request.
-        url: info.thumburl ?? info.url,
-        sourcePageUrl: info.descriptionurl,
-        width: info.thumbwidth ?? info.width,
-        height: info.thumbheight ?? info.height,
-        author,
-        authorUrl: info.descriptionurl,
-        license: license ?? 'Unknown',
-        licenseUrl: stripHtml(meta.LicenseUrl?.value),
-        attributionText: [author ?? 'Unknown author', license, 'via Wikimedia Commons']
-          .filter(Boolean)
-          .join(' · '),
-        // CC and public-domain files may be re-hosted provided attribution
-        // travels with them, which it does — see the images table.
-        mayRehost: true,
-        title: stripHtml(meta.ObjectName?.value) ?? title,
-        description: stripHtml(meta.ImageDescription?.value),
-      });
-
+      const c = toCandidate(page, minWidth);
+      if (!c) continue;
+      out.push(c);
       if (out.length >= limit) break;
     }
 
     return out;
   },
 };
+
+/**
+ * One named Commons file — a Wikidata item's own image (P18) — through the
+ * same licence gate as search results. Null when the file is missing, too
+ * small, or its licence cannot be positively identified as free.
+ */
+export async function wikimediaFile(fileName: string, minWidth = 1600): Promise<ImageCandidate | null> {
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    titles: `File:${fileName.replace(/^File:/i, '')}`,
+    prop: 'imageinfo',
+    iiprop: 'url|size|mime|extmetadata',
+    iiurlwidth: '1920',
+    origin: '*',
+  });
+  const json = await fetchWithRetry(`${API}?${params}`);
+  const page = Object.values(json.query?.pages ?? {})[0];
+  return page ? toCandidate(page, minWidth) : null;
+}
+
+function toCandidate(page: CommonsPage, minWidth: number): ImageCandidate | null {
+  const info = page.imageinfo?.[0];
+  if (!info) return null;
+  if (!info.mime.startsWith('image/')) return null;
+  if (info.mime === 'image/svg+xml') return null;
+  if (info.width < minWidth) return null;
+
+  const meta = info.extmetadata ?? {};
+  const license = stripHtml(meta.LicenseShortName?.value) ?? stripHtml(meta.License?.value);
+
+  // The gate. Unidentifiable licence means unusable, full stop.
+  if (!isAcceptable(license)) return null;
+
+  const author = stripHtml(meta.Artist?.value) ?? stripHtml(meta.Credit?.value);
+  const title = page.title.replace(/^File:/, '').replace(/\.(jpg|jpeg|png|webp)$/i, '');
+
+  return {
+    provider: 'wikimedia',
+    providerId: String(page.pageid),
+    // Commons originals are routinely 5,000px and 15MB. `thumburl` is
+    // their CDN resize at the width we asked for — taking `url` instead
+    // means every page pulls a print-resolution master through the image
+    // optimiser on first request.
+    url: info.thumburl ?? info.url,
+    sourcePageUrl: info.descriptionurl,
+    width: info.thumbwidth ?? info.width,
+    height: info.thumbheight ?? info.height,
+    author,
+    authorUrl: info.descriptionurl,
+    license: license ?? 'Unknown',
+    licenseUrl: stripHtml(meta.LicenseUrl?.value),
+    attributionText: [author ?? 'Unknown author', license, 'via Wikimedia Commons']
+      .filter(Boolean)
+      .join(' · '),
+    // CC and public-domain files may be re-hosted provided attribution
+    // travels with them, which it does — see the images table.
+    mayRehost: true,
+    title: stripHtml(meta.ObjectName?.value) ?? title,
+    description: stripHtml(meta.ImageDescription?.value),
+  };
+}
