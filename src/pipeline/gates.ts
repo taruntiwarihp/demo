@@ -25,6 +25,10 @@ const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
   'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DEMONYMS: Record<string, string[]> = { india: ['indian', 'indians'] };
+/** Words that open a sentence before a name ("The Amer Road bus") without being part of it. */
+const OPENERS = new Set(('the a an this that these those its it in on at from for by with to of and but or if when where ' +
+  'what how why which who each every most some many both after before during between inside outside near there here ' +
+  'take visit allow plan come go walk ask book buy').split(' '));
 
 export function proseOf(copy: DraftCopy, withHeadings = true): string {
   return [
@@ -53,7 +57,7 @@ export function properNouns(text: string): string[] {
         if (!w || !/^\p{Lu}/u.test(w)) return;
         if (i === 0) {
           const next = toks[1]?.replace(/^[^\p{L}]+/u, '');
-          if (!next || !/^\p{Lu}/u.test(next)) return;
+          if (!next || !/^\p{Lu}/u.test(next) || OPENERS.has(w.toLowerCase())) return;
         }
         if (w !== 'I') out.push(w);
       });

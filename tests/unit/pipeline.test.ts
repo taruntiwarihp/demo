@@ -103,6 +103,7 @@ describe('G1 grounding: planted numbers and names are caught', () => {
       expect.arrayContaining(['Sheesh', 'Mahal', 'Raja', 'Man', 'Singh']),
     );
     expect(properNouns('Tickets are sold at the gate.')).toEqual([]);
+    expect(properNouns('The Amer Road bus stops 8 km away.')).toEqual(['Amer', 'Road']);
   });
 });
 
