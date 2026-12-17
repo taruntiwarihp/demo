@@ -34,9 +34,15 @@ export default async function AttributionsPage() {
             Attributions and licences
           </h1>
           <p className="mt-4 max-w-[64ch] text-[16px] leading-relaxed text-ink-soft md:text-[18px]">
-            Geodata © OpenStreetMap contributors, licensed under the Open Database Licence. Some
-            descriptive text derives from Wikivoyage under CC-BY-SA 3.0. Photography is licensed per
-            asset and credited in the image caption.
+            Geodata © OpenStreetMap contributors, licensed under the Open Database Licence. The world
+            gazetteer — country facts, regions, and every city above 15,000 people with its population
+            and time zone — is from{' '}
+            <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+              GeoNames
+            </a>
+            , licensed under CC BY 4.0; airport codes used by search are from OurAirports (public
+            domain). Some descriptive text derives from Wikivoyage under CC-BY-SA 3.0. Photography is
+            licensed per asset and credited in the image caption.
           </p>
         </div>
       </section>

@@ -6,6 +6,7 @@ import {
 } from '@/db/schema';
 import type { Category } from '@/lib/routes';
 import { FACT_TYPES, type FactTypeKey } from '@/lib/facts';
+import { distanceMetres } from '@/lib/format';
 
 /* ===========================================================================
    The three rendering rules from the plan are enforced here, once, so no page
@@ -674,4 +675,323 @@ export async function getCategoryTileImages(): Promise<Partial<Record<Category, 
     out[cat] = toImageRef(r.img, { caption: r.caption, altText: r.alt });
   }
   return out;
+}
+
+/* ── world gazetteer (2.0 roadmap Phase 2) ─────────────────────────────────
+   The one deliberate exception to rule 1. Places FactTrail does not cover yet
+   are imported from GeoNames (scripts/import-geo.ts) as unpublished rows, and
+   their "place card" pages render the GAZETTEER columns only: name, region,
+   country, population, time zone, coordinates, capital, currency, languages.
+   Never a blurb, intro, entity or image of an unpublished row — those stay
+   behind rule 1 exactly as before. Each place-card read below requires the row
+   NOT to be published, so a covered place can never render as a stub, and the
+   pages carrying these reads are noindex and absent from the sitemap. */
+
+export interface GeoPoint {
+  name: string;
+  /** What the map popup prints under the name: "Thailand", "Rajasthan, India". */
+  sub: string;
+  href: string;
+  lat: number;
+  lon: number;
+  /** covered = a published guide; capital = a national capital; city = any other. */
+  kind: 'covered' | 'capital' | 'city';
+}
+
+export interface CoveredCity {
+  id: number;
+  name: string;
+  citySlug: string;
+  regionSlug: string;
+  regionLabel: string;
+  countrySlug: string;
+  lat: number;
+  lon: number;
+}
+
+const GEO_TTL_MS = 10 * 60 * 1000;
+
+/** Has at least one published region. Written with literal qualifiers on
+ *  purpose: in a single-table select Drizzle renders ${countries.id} as a
+ *  bare "id", which inside this subquery binds to states.id (hard rule 4). */
+const coveredCountry = sql<boolean>`EXISTS (
+  SELECT 1 FROM states ps WHERE ps.country_id = countries.id AND ps.state = 'published'
+)`;
+const geoCache = globalThis as unknown as {
+  __ftCovered?: { at: number; rows: CoveredCity[] };
+  __ftWorld?: { at: number; data: WorldOverview };
+};
+
+/** Published cities with coordinates: the "nearest covered" lists. */
+export async function getCoveredCities(): Promise<CoveredCity[]> {
+  const hit = geoCache.__ftCovered;
+  if (hit && Date.now() - hit.at < GEO_TTL_MS) return hit.rows;
+  const rows = await db
+    .select({
+      id: cities.id,
+      name: cities.name,
+      citySlug: cities.slug,
+      regionSlug: states.slug,
+      regionLabel: sql<string>`COALESCE(${states.regionLabel}, ${states.name})`,
+      countrySlug: countries.slug,
+      lat: cities.lat,
+      lon: cities.lon,
+    })
+    .from(cities)
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(eq(cities.state, 'published'), eq(states.state, 'published'), isNotNull(cities.lat), isNotNull(cities.lon)))
+    .orderBy(desc(cities.sortWeight), asc(cities.name));
+  const out = rows.map((r) => ({ ...r, lat: r.lat!, lon: r.lon! }));
+  geoCache.__ftCovered = { at: Date.now(), rows: out };
+  return out;
+}
+
+/** Covered cities nearest to a point, with the distance in metres. */
+export async function nearestCovered(lat: number | null, lon: number | null, limit = 3) {
+  if (lat == null || lon == null) return [];
+  const all = await getCoveredCities();
+  return all
+    .map((c) => ({ ...c, distanceM: distanceMetres({ lat, lon }, c) }))
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .slice(0, limit);
+}
+
+export interface WorldCountry {
+  id: number;
+  slug: string;
+  name: string;
+  continent: string | null;
+  capital: string | null;
+  covered: boolean;
+}
+
+/**
+ * Map points for /world, packed: ~930 objects with repeated keys, hrefs and
+ * country names cost ~150 KB in the page; tuples cost a third of that. The
+ * client rebuilds each href with routes.place (lib/routes is client-safe).
+ *   c: [countrySlug, countryName][]
+ *   p: [name, index into c, regionSlug, citySlug, lat, lon, kind]  kind 0 covered, 1 capital, 2 city
+ */
+export interface PackedPoints {
+  c: [string, string][];
+  p: [string, number, string, string, number, number, 0 | 1 | 2][];
+}
+
+export interface WorldOverview {
+  countries: WorldCountry[];
+  covered: CoveredCity[];
+  packed: PackedPoints;
+}
+
+/**
+ * /world: every country, the covered cities, and the map points — tier 1–2
+ * cities only (capitals and cities above a million, ~930), never the 33k
+ * tier-3 stubs. Held in memory for 10 minutes: it changes only on an import.
+ */
+export async function getWorldOverview(): Promise<WorldOverview> {
+  const hit = geoCache.__ftWorld;
+  if (hit && Date.now() - hit.at < GEO_TTL_MS) return hit.data;
+
+  const [countryRows, cityRows, covered] = await Promise.all([
+    db
+      .select({
+        id: countries.id,
+        slug: countries.slug,
+        name: countries.name,
+        continent: countries.continent,
+        capital: countries.capital,
+        covered: coveredCountry,
+      })
+      .from(countries)
+      .orderBy(asc(countries.name)),
+    db
+      .select({
+        name: cities.name,
+        citySlug: cities.slug,
+        regionSlug: states.slug,
+        countrySlug: countries.slug,
+        countryName: countries.name,
+        lat: cities.lat,
+        lon: cities.lon,
+        featureCode: cities.featureCode,
+        published: sql<boolean>`${cities.state} = ${PUBLISHED}`,
+      })
+      .from(cities)
+      .innerJoin(states, eq(states.id, cities.stateId))
+      .innerJoin(countries, eq(countries.id, states.countryId))
+      .where(and(or(sql`${cities.tier} <= 2`, eq(cities.state, 'published')), isNotNull(cities.lat), isNotNull(cities.lon)))
+      .orderBy(desc(cities.population)),
+    getCoveredCities(),
+  ]);
+
+  const packed: PackedPoints = { c: [], p: [] };
+  const countryIndex = new Map<string, number>();
+  for (const c of cityRows) {
+    let ci = countryIndex.get(c.countrySlug);
+    if (ci === undefined) {
+      ci = packed.c.push([c.countrySlug, c.countryName]) - 1;
+      countryIndex.set(c.countrySlug, ci);
+    }
+    packed.p.push([
+      c.name, ci, c.regionSlug, c.citySlug,
+      Math.round(c.lat! * 100) / 100, Math.round(c.lon! * 100) / 100,
+      c.published ? 0 : c.featureCode === 'PPLC' ? 1 : 2,
+    ]);
+  }
+
+  const data = { countries: countryRows, covered, packed };
+  geoCache.__ftWorld = { at: Date.now(), data };
+  return data;
+}
+
+/** Gazetteer columns of a city, shared by the three place-card reads. */
+const stubCityCols = {
+  id: cities.id,
+  slug: cities.slug,
+  name: cities.name,
+  asciiName: cities.asciiName,
+  lat: cities.lat,
+  lon: cities.lon,
+  population: cities.population,
+  timezone: cities.timezone,
+  featureCode: cities.featureCode,
+  tier: cities.tier,
+  geonamesId: cities.geonamesId,
+  published: sql<boolean>`${cities.state} = ${PUBLISHED}`,
+};
+
+export type StubCityRow = {
+  id: number; slug: string; name: string; asciiName: string | null; lat: number | null; lon: number | null;
+  population: number | null; timezone: string | null; featureCode: string | null; tier: number | null;
+  geonamesId: number | null; published: boolean;
+};
+
+const countryCols = {
+  id: countries.id,
+  slug: countries.slug,
+  name: countries.name,
+  iso2: countries.iso2,
+  capital: countries.capital,
+  currencyCode: countries.currencyCode,
+  currencyName: countries.currencyName,
+  languages: countries.languages,
+  population: countries.population,
+  areaKm2: countries.areaKm2,
+  continent: countries.continent,
+  callingCode: countries.callingCode,
+  geonamesId: countries.geonamesId,
+};
+
+/** Largest cities of a region or a country, gazetteer columns only. */
+async function stubCitiesIn(where: { stateId?: number; countryId?: number }, limit: number) {
+  return db
+    .select({ ...stubCityCols, regionSlug: states.slug, regionName: states.name })
+    .from(cities)
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .where(where.stateId ? eq(cities.stateId, where.stateId) : eq(states.countryId, where.countryId!))
+    .orderBy(sql`${cities.population} DESC NULLS LAST`, asc(cities.name))
+    .limit(limit);
+}
+
+/** The capital: the country's largest PPLC city, for its time zone and pin. */
+async function capitalOf(countryId: number) {
+  const [row] = await db
+    .select({ ...stubCityCols, regionSlug: states.slug, regionName: states.name })
+    .from(cities)
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .where(and(eq(states.countryId, countryId), eq(cities.featureCode, 'PPLC')))
+    .orderBy(sql`${cities.population} DESC NULLS LAST`)
+    .limit(1);
+  return row ?? null;
+}
+
+/** /{country} for a country with no published content. */
+export async function getCountryStub(slug: string) {
+  const [country] = await db
+    .select({
+      ...countryCols,
+      covered: coveredCountry,
+    })
+    .from(countries)
+    .where(eq(countries.slug, slug))
+    .limit(1);
+  if (!country || country.covered) return null;
+
+  const [regions, topCities, capital] = await Promise.all([
+    db
+      .select({
+        slug: states.slug,
+        name: states.name,
+        // Literal outer qualifier: a single-table select renders ${states.id}
+        // as a bare "id", which would bind to cities.id (CLAUDE.md hard rule 4).
+        cityCount: sql<number>`(SELECT COUNT(*)::int FROM cities cc WHERE cc.state_id = states.id)`,
+      })
+      .from(states)
+      .where(eq(states.countryId, country.id))
+      .orderBy(asc(states.name)),
+    stubCitiesIn({ countryId: country.id }, 24),
+    capitalOf(country.id),
+  ]);
+  const near = await nearestCovered(capital?.lat ?? topCities[0]?.lat ?? null, capital?.lon ?? topCities[0]?.lon ?? null);
+  return { country, regions: regions.filter((r) => r.cityCount > 0), topCities, capital, near };
+}
+
+/** /{country}/{region} for a region with no published content. */
+export async function getRegionStub(countrySlug: string, regionSlug: string) {
+  const [row] = await db
+    .select({
+      id: states.id,
+      slug: states.slug,
+      name: states.name,
+      adminCode: states.adminCode,
+      geonamesId: states.geonamesId,
+      country: countryCols,
+    })
+    .from(states)
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(eq(countries.slug, countrySlug), eq(states.slug, regionSlug), ne(states.state, 'published')))
+    .limit(1);
+  if (!row) return null;
+  const list = await stubCitiesIn({ stateId: row.id }, 60);
+  const first = list[0];
+  const near = await nearestCovered(first?.lat ?? null, first?.lon ?? null);
+  const total = await db
+    .select({ n: sql<number>`COUNT(*)::int` })
+    .from(cities)
+    .where(eq(cities.stateId, row.id))
+    .then((r) => r[0]?.n ?? 0);
+  return { region: row, cities: list, cityTotal: total, near };
+}
+
+/** /{country}/{region}/{city} for a city with no published content. */
+export async function getCityStub(countrySlug: string, regionSlug: string, citySlug: string) {
+  const [row] = await db
+    .select({
+      ...stubCityCols,
+      regionId: states.id,
+      regionSlug: states.slug,
+      regionName: states.name,
+      regionPublished: sql<boolean>`${states.state} = ${PUBLISHED}`,
+      country: countryCols,
+    })
+    .from(cities)
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(
+      and(
+        eq(countries.slug, countrySlug),
+        eq(states.slug, regionSlug),
+        eq(cities.slug, citySlug),
+        ne(cities.state, 'published'),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  const [others, near, capital] = await Promise.all([
+    stubCitiesIn({ stateId: row.regionId }, 9).then((r) => r.filter((c) => c.id !== row.id).slice(0, 8)),
+    nearestCovered(row.lat, row.lon),
+    row.featureCode === 'PPLC' ? Promise.resolve(null) : capitalOf(row.country.id),
+  ]);
+  return { city: row, others, near, capital };
 }

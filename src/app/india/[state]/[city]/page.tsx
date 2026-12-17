@@ -7,7 +7,8 @@ import { EntityCard, CityCard } from '@/components/cards';
 import { SectionHeading, HeroBreadcrumbs, AnswerBox, EmptyState, PillLink } from '@/components/primitives';
 import { AdSlot } from '@/components/AdSlot';
 import { JsonLd, breadcrumbLd, cityLd } from '@/lib/structured-data';
-import { countVerifiedFacts, getCities, getCity, getEntityCards, getAllPublishedPaths, getMapPoints } from '@/lib/queries';
+import { countVerifiedFacts, getCities, getCity, getCityStub, getEntityCards, getAllPublishedPaths, getMapPoints } from '@/lib/queries';
+import { CityStubPage, cityStubMetadata } from '@/components/world/StubPages';
 import { PlacesMap } from '@/components/map/PlacesMap';
 import { InPageTabs } from '@/components/InPageTabs';
 import { CATEGORY_META, routes, type Category } from '@/lib/routes';
@@ -31,7 +32,11 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { state, city: citySlug } = await params;
   const city = await getCity(state, citySlug);
-  if (!city) return {};
+  if (!city) {
+    // Not covered yet: the world gazetteer's place card (noindex), or a 404.
+    const stub = await getCityStub('india', state, citySlug);
+    return stub ? cityStubMetadata(stub) : {};
+  }
 
   return {
     title: `${city.name} travel guide — places, food and culture`,
@@ -50,7 +55,11 @@ export const revalidate = 3600;
 export default async function CityPage({ params }: Props) {
   const { state, city: citySlug } = await params;
   const city = await getCity(state, citySlug);
-  if (!city) notFound();
+  if (!city) {
+    const stub = await getCityStub('india', state, citySlug);
+    if (!stub) notFound();
+    return <CityStubPage d={stub} />;
+  }
 
   const [top, alsoIn, verifiedCount, mapPoints] = await Promise.all([
     getEntityCards({ cityId: city.id, limit: 8 }),

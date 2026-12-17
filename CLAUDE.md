@@ -211,6 +211,23 @@ take its CPU, memory or AI quota.
 - **AI jobs** (from Phase 3) never use the EvenStocks Claude subscription
   without the owner's decision (roadmap §23), and never run on a short timer.
 
+## World gazetteer (roadmap Phase 2)
+
+- `scripts/import-geo.sh --db <name> [--dry-run]` loads GeoNames (countries,
+  admin1 regions, cities15000; CC BY 4.0) and OurAirports codes. Idempotent,
+  one transaction, aborts if any published row would change. `--db` has no
+  default on purpose. Live DB only with the owner's OK, after a dry run.
+- Imported rows are **stubs**: `draft`, never in a listing, the sitemap or the
+  published search stage. Their "place card" pages (`/{country}`,
+  `/{country}/{region}`, `/{country}/{region}/{city}`, plus the not-found
+  fallback of `/india/[state]` and `/india/[state]/[city]`) render gazetteer
+  columns only and are `noindex, follow`.
+- A new top-level route must be added to `RESERVED_SLUGS` in `lib/routes.ts`.
+- The `[country]` routes and `/world` are `force-dynamic`: ISR would write a
+  cache file for each of ~38k pages a crawler touches.
+- Search stage 1b looks up `geo_names` (exact, normalised); 2b is a trigram
+  fallback that is never promoted into `query_routes`.
+
 ## State of play
 
 Local is complete and verified: 84 pre-rendered pages, 8 cities, 32 entries,

@@ -60,6 +60,8 @@ export default async function EntitiesPage({ searchParams }: Props) {
     db
       .select({ slug: cities.slug, name: cities.name })
       .from(cities)
+      // Cities with content only: the world gazetteer holds 34,000 more.
+      .where(sql`${cities.state} = 'published' OR EXISTS (SELECT 1 FROM ${entities} WHERE ${entities.cityId} = ${cities.id})`)
       .orderBy(cities.name),
   ]);
 

@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { cities, entities, queryRoutes, searchLog, states } from '@/db/schema';
 import { normaliseQuery } from '@/lib/format';
+import { placeRemainder } from '@/lib/place-words';
 import { CATEGORIES, routes, type Category } from '@/lib/routes';
 
 /* ===========================================================================
@@ -20,6 +21,8 @@ export interface ResolvedIntent {
   placeId: number | null;
   citySlug: string | null;
   stateSlug: string | null;
+  /** Set by the world gazetteer stage; null for India's covered content. */
+  countrySlug?: string | null;
   categorySlug: Category | null;
   filters: { priceMax?: number; durationMax?: number; typeKey?: string };
 }
@@ -327,6 +330,20 @@ export async function resolveQuery(raw: string): Promise<SearchResult> {
     return finish(raw, q, 1, 'gazetteer', intent, destination, false, started);
   }
 
+  // ── Stage 1b: world gazetteer (roadmap §14). Every GeoNames city above
+  // 15k people, its region and country, by name, alternate name ("bombay",
+  // "munchen", "saigon") or airport code ("bkk"). After the covered stage, so
+  // a published page always wins; before the fuzzy stages, because an exact
+  // place name ("jaisalmer") must not be read as a typo of a covered one.
+  const world = await worldMatch(q, category);
+  if (world) {
+    const intent: ResolvedIntent = {
+      placeId: world.cityId, citySlug: world.citySlug, stateSlug: world.regionSlug,
+      countrySlug: world.countrySlug, categorySlug: category, filters,
+    };
+    return finish(raw, q, 1, 'world gazetteer', intent, world.destination, false, started);
+  }
+
   // ── Stage 2: trigram. Typos — "jaipour", "mumbay", "amer fot".
   const fuzzy = await fuzzyMatch(q);
   if (fuzzy) {
@@ -346,6 +363,18 @@ export async function resolveQuery(raw: string): Promise<SearchResult> {
       categorySlug: fts.category, filters,
     };
     return finish(raw, q, 3, 'full-text', intent, fts.destination, false, started);
+  }
+
+  // ── Stage 2b: world trigram. Typos of world places ("bangkock"). Not
+  // promoted into query_routes: with 200k keys a half-typed word would match
+  // something, and the cache must only learn answers a reader confirmed.
+  const worldFuzzy = await worldFuzzyMatch(q, category);
+  if (worldFuzzy) {
+    const intent: ResolvedIntent = {
+      placeId: worldFuzzy.cityId, citySlug: worldFuzzy.citySlug, stateSlug: worldFuzzy.regionSlug,
+      countrySlug: worldFuzzy.countrySlug, categorySlug: category, filters,
+    };
+    return finish(raw, q, 2, 'world trigram', intent, worldFuzzy.destination, false, started, undefined, false);
   }
 
   // ── Stage 4: coverage-aware fallback.
@@ -375,6 +404,7 @@ async function finish(
   isFallback: boolean,
   started: number,
   fallbackReason?: string,
+  promote = true,
 ): Promise<SearchResult> {
   const latencyMs = Math.round(performance.now() - started);
 
@@ -387,7 +417,7 @@ async function finish(
   // Promote anything stages 2-4 worked for into query_route, so the second
   // person to type it gets a stage-0 answer. This is the weekly gazetteer
   // review from the plan, happening continuously instead.
-  if (!isFallback && stage > 1) {
+  if (promote && !isFallback && stage > 1) {
     void db
       .insert(queryRoutes)
       .values({
@@ -491,6 +521,165 @@ async function fullTextMatch(q: string): Promise<Hit | null> {
   };
 }
 
+/* ── world gazetteer ─────────────────────────────────────────────────────── */
+
+/** Category phrases, longest first, stripped before a place-name lookup. */
+const CATEGORY_PHRASES = Object.values(CATEGORY_WORDS).flat().sort((a, b) => b.length - a.length);
+
+interface WorldHit {
+  cityId: number | null;
+  citySlug: string | null;
+  regionSlug: string | null;
+  countrySlug: string;
+  destination: string;
+}
+
+interface WorldRow {
+  place_type: 'city' | 'region' | 'country';
+  city_id: number | null;
+  city_slug: string | null;
+  city_state: string | null;
+  region_slug: string | null;
+  country_slug: string;
+  [k: string]: unknown;
+}
+
+/** The SELECT list shared by the exact and fuzzy lookups: one row with every
+ *  slug the destination needs, whichever kind of place matched. */
+const WORLD_SELECT = sql`
+  SELECT g.place_type, c.id AS city_id, c.slug AS city_slug, c.state::text AS city_state,
+         s.slug AS region_slug, co.slug AS country_slug
+    FROM geo_names g
+    LEFT JOIN cities c ON g.place_type = 'city' AND c.id = g.place_id
+    LEFT JOIN states s ON s.id = CASE g.place_type WHEN 'city' THEN c.state_id
+                                                   WHEN 'region' THEN g.place_id END
+    JOIN countries co ON co.id = CASE g.place_type WHEN 'country' THEN g.place_id
+                                                   ELSE s.country_id END`;
+
+function worldDestination(r: WorldRow, category: Category | null): WorldHit {
+  const hit = {
+    cityId: r.city_id, citySlug: r.city_slug, regionSlug: r.region_slug, countrySlug: r.country_slug,
+  };
+  if (r.place_type === 'country') return { ...hit, destination: routes.country(r.country_slug) };
+  if (r.place_type === 'region' || !r.city_slug) {
+    return { ...hit, destination: routes.region(r.country_slug, r.region_slug!) };
+  }
+  // A covered city with a category word goes straight to that category page.
+  // Category pages exist only for published cities, and only under India.
+  if (category && r.city_state === 'published' && r.country_slug === 'india') {
+    return { ...hit, destination: routes.category(r.region_slug!, r.city_slug, category) };
+  }
+  return { ...hit, destination: routes.place(r.country_slug, r.region_slug!, r.city_slug) };
+}
+
+/** Logs once, then stays quiet: a missing table must not take search down. */
+let worldWarned = false;
+function worldUnavailable(err: unknown): null {
+  if (!worldWarned) {
+    worldWarned = true;
+    console.warn('[search] world gazetteer unavailable:', err instanceof Error ? err.message : err);
+  }
+  return null;
+}
+
+async function worldMatch(q: string, category: Category | null): Promise<WorldHit | null> {
+  const rest = placeRemainder(q, CATEGORY_PHRASES);
+  try {
+    // The whole query may match any spelling, codes included ("bkk"). The
+    // remainder may not match a code: "flights to bom" is not a place name.
+    const rows = await db.execute<WorldRow>(sql`
+      ${WORLD_SELECT}
+      WHERE g.name_norm = ${q} OR (g.name_norm = ${rest} AND g.name_kind <= 1)
+      ORDER BY (g.name_norm = ${q}) DESC, g.score DESC
+      LIMIT 1`);
+    const row = rows.rows[0];
+    return row ? worldDestination(row, category) : null;
+  } catch (err) {
+    return worldUnavailable(err);
+  }
+}
+
+async function worldFuzzyMatch(q: string, category: Category | null): Promise<WorldHit | null> {
+  const needle = placeRemainder(q, CATEGORY_PHRASES) || q;
+  if (needle.length < 5) return null;
+  try {
+    // `%` uses the trigram index (threshold 0.3); 0.5 is the floor where
+    // "bangkock" finds Bangkok and ordinary words find nothing.
+    const rows = await db.execute<WorldRow>(sql`
+      ${WORLD_SELECT}
+      WHERE g.name_kind = 0 AND g.name_norm % ${needle} AND similarity(g.name_norm, ${needle}) > 0.5
+      ORDER BY similarity(g.name_norm, ${needle}) DESC, g.score DESC
+      LIMIT 1`);
+    const row = rows.rows[0];
+    return row ? worldDestination(row, category) : null;
+  } catch (err) {
+    return worldUnavailable(err);
+  }
+}
+
+interface WorldSuggestRow {
+  place_type: 'city' | 'region' | 'country';
+  place_id: number;
+  name: string;
+  region_name: string | null;
+  country_name: string;
+  covered: boolean;
+  city_id: number | null;
+  city_slug: string | null;
+  city_state: string | null;
+  region_slug: string | null;
+  country_slug: string;
+  [k: string]: unknown;
+}
+
+/** Prefix matches from the world gazetteer for the autocomplete panel. */
+async function worldSuggest(q: string, limit: number): Promise<Suggestion[]> {
+  try {
+    const rows = await db.execute<WorldSuggestRow>(sql`
+      SELECT DISTINCT ON (score_rank.place_type, score_rank.place_id) * FROM (
+        SELECT g.place_type, g.place_id, g.score,
+               COALESCE(c.name, s.name, co.name) AS name,
+               s.name AS region_name, co.name AS country_name,
+               CASE g.place_type
+                 WHEN 'city' THEN c.state = 'published'
+                 WHEN 'region' THEN s.state = 'published'
+                 ELSE EXISTS (SELECT 1 FROM states ps WHERE ps.country_id = co.id AND ps.state = 'published')
+               END AS covered,
+               c.id AS city_id, c.slug AS city_slug, c.state::text AS city_state,
+               s.slug AS region_slug, co.slug AS country_slug
+          FROM geo_names g
+          LEFT JOIN cities c ON g.place_type = 'city' AND c.id = g.place_id
+          LEFT JOIN states s ON s.id = CASE g.place_type WHEN 'city' THEN c.state_id
+                                                         WHEN 'region' THEN g.place_id END
+          JOIN countries co ON co.id = CASE g.place_type WHEN 'country' THEN g.place_id
+                                                         ELSE s.country_id END
+         WHERE g.name_norm LIKE ${`${q}%`} AND g.name_kind <= 1
+         ORDER BY g.score DESC
+         LIMIT ${limit * 3}
+      ) score_rank
+      ORDER BY score_rank.place_type, score_rank.place_id, score_rank.score DESC`);
+
+    return rows.rows
+      .sort((a, b) => Number(b.score) - Number(a.score))
+      .slice(0, limit)
+      .map((r) => {
+        const kind = r.place_type === 'country' ? 'Country' : r.place_type === 'region' ? 'Region' : null;
+        const where = r.place_type === 'city' ? `${r.region_name}, ${r.country_name}` : r.place_type === 'region' ? r.country_name : '';
+        const meta = [kind, where, r.covered ? null : 'no guide yet'].filter(Boolean).join(' · ');
+        return {
+          id: `world-${r.place_type}-${r.place_id}`,
+          name: r.name,
+          meta,
+          path: worldDestination(r, null).destination,
+          icon: '◎',
+          kind: 'place' as const,
+        };
+      });
+  } catch (err) {
+    return worldUnavailable(err) ?? [];
+  }
+}
+
 /* ── autocomplete ────────────────────────────────────────────────────────── */
 
 /** Budget: p95 under 50 ms. Three small queries, no joins deeper than two. */
@@ -519,6 +708,19 @@ export async function suggest(raw: string): Promise<SuggestResponse> {
       icon: '◎',
       kind: 'place' as const,
     }));
+
+  // Then the world: places we do not cover yet are still places. Covered
+  // cities stay first, and a world row that is one of them is not repeated.
+  if (places.length < 5) {
+    const seen = new Set(places.map((p) => p.path));
+    for (const w of await worldSuggest(q, 5)) {
+      if (places.length >= 5) break;
+      if (!seen.has(w.path)) {
+        seen.add(w.path);
+        places.push(w);
+      }
+    }
+  }
 
   const category = matchCategory(q);
   const city = matchCity(q, gaz);

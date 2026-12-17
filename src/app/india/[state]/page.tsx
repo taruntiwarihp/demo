@@ -5,7 +5,8 @@ import { CityCard, RailCard } from '@/components/cards';
 import { SectionHeading, Breadcrumbs, AnswerBox } from '@/components/primitives';
 import { AdSlot } from '@/components/AdSlot';
 import { JsonLd, breadcrumbLd, itemListLd } from '@/lib/structured-data';
-import { countVerifiedFacts, getCities, getEntityCards, getPublishedStates, getStateBySlug } from '@/lib/queries';
+import { countVerifiedFacts, getCities, getEntityCards, getPublishedStates, getRegionStub, getStateBySlug } from '@/lib/queries';
+import { RegionStubPage, regionStubMetadata } from '@/components/world/StubPages';
 import { routes } from '@/lib/routes';
 import { pluralise } from '@/lib/format';
 import { buildTimeParams } from '@/lib/prerender';
@@ -27,7 +28,11 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { state: slug } = await params;
   const state = await getStateBySlug(slug);
-  if (!state) return {};
+  if (!state) {
+    // Not covered yet: the world gazetteer's place card (noindex), or a 404.
+    const stub = await getRegionStub('india', slug);
+    return stub ? regionStubMetadata(stub) : {};
+  }
 
   return {
     title: `${state.name} — cities, places and food`,
@@ -44,7 +49,11 @@ export const revalidate = 3600;
 export default async function StatePage({ params }: Props) {
   const { state: slug } = await params;
   const state = await getStateBySlug(slug);
-  if (!state) notFound();
+  if (!state) {
+    const stub = await getRegionStub('india', slug);
+    if (!stub) notFound();
+    return <RegionStubPage d={stub} />;
+  }
 
   const [cities, topPlaces, topFood, verifiedCount] = await Promise.all([
     getCities({ stateId: state.id }),

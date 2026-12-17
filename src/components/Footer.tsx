@@ -24,6 +24,7 @@ export function Footer() {
 
           <FooterCol title="Discover">
             <FooterLink href={routes.india()}>India</FooterLink>
+            <FooterLink href={routes.world()}>World</FooterLink>
             <FooterLink href={routes.themes()}>Themes</FooterLink>
             <FooterLink href="/search">Search</FooterLink>
           </FooterCol>
@@ -42,7 +43,8 @@ export function Footer() {
             it appears on most pages. */}
         <div className="mt-10 border-t border-line pt-6">
           <p className="wg-mono text-muted">
-            Geodata © OpenStreetMap contributors, ODbL. Some text from Wikivoyage under CC-BY-SA 3.0.
+            Geodata © OpenStreetMap contributors, ODbL. Place names, populations and time zones from
+            GeoNames, CC BY 4.0. Some text from Wikivoyage under CC-BY-SA 3.0.
             Photography licensed per asset — see{' '}
             <Link href={routes.attributions()} className="underline underline-offset-2 hover:text-ink-soft">
               attributions
