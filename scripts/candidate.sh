@@ -26,4 +26,6 @@ for _ in $(seq 1 40); do curl -sf -o /dev/null "http://127.0.0.1:$PORT/api/healt
 # Smoke-test reports from earlier runs would trip the 5-an-hour limit.
 docker exec wandergrid-postgres sh -c "psql -U \"\$POSTGRES_USER\" -d $DBN -qtAc \"DELETE FROM error_reports WHERE message LIKE '[smoke-test]%'\"" || true
 (cd tests && npx vitest run 2>&1 | grep -E "Tests ")
+# Content pipeline: DB idempotency + reply schemas, in the image, rolled back.
+IMAGE_TAG=$TAG STAGING_DB=$DBN ./scripts/pipeline-selftest.sh 2>&1 | grep -E "^ℹ (tests|pass|fail)|✖"
 cd tests && BASE_URL="http://127.0.0.1:$PORT" npx playwright test "$@"
