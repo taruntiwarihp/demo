@@ -74,6 +74,7 @@ export const routes = {
     sources: () => '/admin/sources',
     queue: () => '/admin/queue',
     search: () => '/admin/search',
+    pipeline: () => '/admin/pipeline',
   },
 } as const;
 

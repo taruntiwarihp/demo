@@ -8,6 +8,8 @@ import { getSession } from '@/lib/auth';
 import { routes } from '@/lib/routes';
 import { formatDate } from '@/lib/format';
 import { PageHeader, Table, Th, Td, StateBadge, EmptyRow } from '@/components/admin/ui';
+import { VersionReview } from '@/components/admin/VersionReview';
+import { versionsForReview } from '@/lib/pipeline-admin';
 
 export const metadata = { title: 'Approval queue' };
 export const dynamic = 'force-dynamic';
@@ -25,7 +27,7 @@ export default async function QueuePage() {
   const session = await getSession();
   if (!session) redirect(routes.admin.login());
 
-  const [awaitingReview, lapsed, unillustrated, reports] = await Promise.all([
+  const [awaitingReview, lapsed, unillustrated, reports, drafts] = await Promise.all([
     db
       .select({
         id: entities.id,
@@ -86,6 +88,9 @@ export default async function QueuePage() {
       .where(eq(errorReports.status, 'new'))
       .orderBy(desc(errorReports.createdAt))
       .limit(50),
+
+    // Pipeline drafts (roadmap Phase 3): nothing generated is live until approved here.
+    versionsForReview(20),
   ]);
 
   return (
@@ -94,6 +99,24 @@ export default async function QueuePage() {
         title="Approval queue"
         subtitle="Work waiting on a person, most urgent first. A lapsed claim is already hidden from the live page — the entry is thinner than it looks until someone re-checks it."
       />
+
+      <section className="mb-8" aria-labelledby="drafts">
+        <h2 id="drafts" className="mb-3 text-[16px] font-semibold">
+          Generated drafts
+          <span className="ml-2 text-[13px] font-normal text-ink-soft">
+            {drafts.length} waiting · approve publishes the draft, reject keeps the live copy
+          </span>
+        </h2>
+        {drafts.length === 0 ? (
+          <p className="rounded-xl border border-[#E3E0DA] bg-white px-4 py-8 text-center text-[14px] text-ink-soft">
+            No generated drafts are waiting.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {drafts.map((v) => <VersionReview key={v.id} v={v} />)}
+          </div>
+        )}
+      </section>
 
       <section className="mb-8">
         <h2 className="mb-3 text-[16px] font-semibold">
