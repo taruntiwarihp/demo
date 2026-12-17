@@ -21,6 +21,13 @@ const PAGES = [
   '/about',
   '/attributions',
   '/saved',
+  // World gazetteer (roadmap Phase 2): /world and one place card of each kind.
+  '/world',
+  '/thailand',
+  '/united-arab-emirates/dubai',
+  '/thailand/bangkok/bangkok',
+  '/india/kerala',
+  '/india/rajasthan/ajmer',
 ];
 
 async function scrollThrough(page: Page) {
@@ -180,4 +187,125 @@ test('report an error: too short is refused, a real report is thanked', async ({
   await box.fill('[smoke-test] the ticket price looks out of date');
   await page.getByRole('button', { name: 'Send report' }).click();
   await expect(page.getByRole('status')).toContainText('Thank you');
+});
+
+/* ── world gazetteer (roadmap Phase 2) ─────────────────────────────────────── */
+
+const STUBS = [
+  '/thailand',
+  '/united-arab-emirates/dubai',
+  '/thailand/bangkok/bangkok',
+  '/india/kerala',
+  '/india/rajasthan/ajmer',
+  '/world',
+];
+
+function sitemapLocs(xml: string): string[] {
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!.trim());
+}
+
+test('place cards are noindex and absent from the sitemap', async ({ request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'request-only; once per run');
+  const xml = await (await request.get('/sitemap.xml')).text();
+  const paths = sitemapLocs(xml).map((u) => new URL(u).pathname);
+  for (const path of STUBS) {
+    const html = await (await request.get(path)).text();
+    expect(html, `${path} robots`).toMatch(/<meta name="robots" content="noindex, follow"/);
+    expect(paths, `${path} in sitemap`).not.toContain(path);
+  }
+});
+
+/**
+ * India URLs unchanged: every URL in the sitemap answers 200, carries exactly
+ * the same canonical, and is not noindex. SITEMAP_URL points the list at
+ * another site's sitemap — the live one, to prove nothing live changed:
+ *   SITEMAP_URL=https://facttrailfacts.com/sitemap.xml npx playwright test -g "sitemap URLs"
+ */
+test('sitemap URLs: 200, same canonical, indexable', async ({ request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'request-only; once per run');
+  test.setTimeout(240_000);
+  const source = process.env.SITEMAP_URL ?? '/sitemap.xml';
+  const xml = await (await request.get(source)).text();
+  const urls = sitemapLocs(xml);
+  expect(urls.length).toBeGreaterThan(50);
+  const bad: string[] = [];
+  for (const url of urls) {
+    const path = new URL(url).pathname;
+    const res = await request.get(path);
+    const html = await res.text();
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+    if (res.status() !== 200) bad.push(`${path}: HTTP ${res.status()}`);
+    // URL() normalises "https://host" and "https://host/" to the same href.
+    else if (!canonical || new URL(canonical).href !== new URL(url).href) bad.push(`${path}: canonical ${canonical} != ${url}`);
+    else if (/<meta name="robots" content="noindex/.test(html)) bad.push(`${path}: noindex`);
+  }
+  expect(bad).toEqual([]);
+});
+
+test('/world: list and map, small payload', async ({ page, request }) => {
+  const html = await (await request.get('/world')).text();
+  expect(html.length, '/world HTML bytes').toBeLessThan(300_000);
+  await page.goto('/world');
+  await expect(page.getByRole('heading', { name: 'Full guides' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Jaipur/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Thailand' })).toBeVisible();
+  const map = page.getByRole('region', { name: 'Map of the world' });
+  await map.scrollIntoViewIfNeeded();
+  await expect(page.getByText('Loading map…')).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
+  const box = await page.locator('.maplibregl-canvas').boundingBox();
+  expect(box!.height).toBeGreaterThan(200);
+  expect(box!.width).toBeGreaterThan(300);
+});
+
+test('search: world places resolve, covered content keeps priority', async ({ request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'request-only; once per run');
+  const cases: [string, string][] = [
+    ['bombay', '/india/maharashtra/mumbai'],
+    ['jaipur', '/india/rajasthan/jaipur'],
+    ['münchen', '/germany/bavaria/munich'],
+    ['munchen', '/germany/bavaria/munich'],
+    ['bkk', '/thailand/bangkok/bangkok'],
+    ['dubai', '/united-arab-emirates/dubai/dubai'],
+    ['hanoi', '/vietnam/hanoi/hanoi'],
+    ['things to do in hanoi', '/vietnam/hanoi/hanoi'],
+    ['saigon', '/vietnam/ho-chi-minh-city-hcmc/ho-chi-minh-city'],
+    ['thailand', '/thailand'],
+    ['uae', '/united-arab-emirates'],
+    ['jaisalmer', '/india/rajasthan/jaisalmer'],
+    ['bangkock', '/thailand/bangkok/bangkok'],
+  ];
+  const wrong: string[] = [];
+  for (const [q, want] of cases) {
+    const r = await (await request.get(`/api/search?q=${encodeURIComponent(q)}`)).json();
+    if (r.destination !== want) wrong.push(`${q}: ${r.destination} (stage ${r.stage} ${r.stageLabel})`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('autocomplete offers world places after covered ones', async ({ request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'request-only; once per run');
+  const r = await (await request.get('/api/suggest?q=bangk')).json();
+  expect(r.places.map((p: { path: string }) => p.path)).toContain('/thailand/bangkok/bangkok');
+  const j = await (await request.get('/api/suggest?q=jaip')).json();
+  expect(j.places[0].path).toBe('/india/rajasthan/jaipur');
+});
+
+test('a place card shows imported facts with their source, and a map', async ({ page }) => {
+  await page.goto('/thailand/bangkok/bangkok');
+  await expect(page.getByRole('heading', { level: 1, name: 'Bangkok' })).toBeVisible();
+  await expect(page.getByText('not covered yet')).toBeVisible();
+  await expect(page.getByText('Capital of Thailand')).toBeVisible();
+  await expect(page.getByText(/Asia\/Bangkok/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'GeoNames' })).toHaveAttribute('href', /geonames\.org\/1609350/);
+  await expect(page.getByRole('heading', { name: 'Nearest places we cover' })).toBeVisible();
+  await page.getByRole('region', { name: 'Map of Bangkok' }).scrollIntoViewIfNeeded();
+  await expect(page.getByText('Loading map…')).toBeHidden({ timeout: 20_000 });
+});
+
+test('unknown world places and reserved slugs 404', async ({ page }) => {
+  for (const path of ['/atlantis', '/thailand/nowhere', '/thailand/bangkok/nowhere', '/india/nowhere-state']) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+  }
 });
