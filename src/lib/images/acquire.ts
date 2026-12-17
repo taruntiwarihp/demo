@@ -134,9 +134,11 @@ export async function storeImage(c: ImageCandidate, opts: StoreOptions = {}): Pr
     // Null unless the licence permits re-hosting. This is what makes the
     // Unsplash hotlink requirement structural rather than remembered.
     localPath: c.mayRehost ? existing[0]?.localPath ?? null : null,
-    author: c.author,
+    // Commons credit lines can run to paragraphs; the columns are 192 / 96 wide.
+    // The full credit stays in attribution_text.
+    author: c.author ? c.author.slice(0, 192) : c.author,
     authorUrl: c.authorUrl,
-    license: c.license,
+    license: c.license.slice(0, 96),
     licenseUrl: c.licenseUrl,
     attributionText: c.attributionText,
     width: c.width,

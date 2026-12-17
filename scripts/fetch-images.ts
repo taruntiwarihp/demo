@@ -138,7 +138,12 @@ async function main() {
       `${city.name} India city`,
       `${city.name} ${city.stateName}`,
     ];
-    await acquireFor(queries, { cityId: city.id, label: `city:${city.slug}`, alt: `${city.name}, ${city.stateName}` });
+    // One bad record (an odd credit line, a provider hiccup) must not end the whole run.
+    try {
+      await acquireFor(queries, { cityId: city.id, label: `city:${city.slug}`, alt: `${city.name}, ${city.stateName}` });
+    } catch (err) {
+      console.warn(`[images] city:${city.slug}: failed (${(err as Error).message.slice(0, 200)})`);
+    }
     done += 1;
     await sleep(1200);
   }
@@ -215,14 +220,18 @@ async function main() {
     if (e.category === 'food') queries.push(`${e.cityName} street food India`);
     else queries.push(`${e.typeLabel} ${e.cityName} India`);
 
-    await acquireFor(queries, {
-      entityId: e.id,
-      label: `${e.citySlug}/${e.slug}`,
-      alt: `${e.name}, ${e.cityName}`,
-      gallery: DO_GALLERY,
-      hasHero: e.hasHero,
-      ownFile: e.imageFile,
-    });
+    try {
+      await acquireFor(queries, {
+        entityId: e.id,
+        label: `${e.citySlug}/${e.slug}`,
+        alt: `${e.name}, ${e.cityName}`,
+        gallery: DO_GALLERY,
+        hasHero: e.hasHero,
+        ownFile: e.imageFile,
+      });
+    } catch (err) {
+      console.warn(`[images] ${e.citySlug}/${e.slug}: failed (${(err as Error).message.slice(0, 200)})`);
+    }
     done += 1;
     await sleep(1200);
   }
