@@ -1,8 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * BASE_URL defaults to staging (scripts/staging.sh up). Point it at the live
- * site only for read-only smoke checks: BASE_URL=https://facttrailfacts.com
+ * One environment: the tests run against the live app (scripts/release.sh
+ * points BASE_URL at 127.0.0.1:3300). Every request carries x-ft-smoke: 1, so
+ * searches and error reports made by the tests are not stored.
  */
 export default defineConfig({
   testDir: 'e2e',
@@ -10,7 +11,8 @@ export default defineConfig({
   workers: 2,
   reporter: [['list']],
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:3310',
+    baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:3300',
+    extraHTTPHeaders: { 'x-ft-smoke': '1' },
     headless: true,
   },
   projects: [

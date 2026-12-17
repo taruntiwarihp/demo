@@ -16,7 +16,7 @@
 # Nothing it writes is published: drafts land in /admin/queue for an editor.
 #
 # Settings (env):
-#   PIPELINE_DB=wandergrid           database (staging: facttrail_staging or your own copy)
+#   PIPELINE_DB=wandergrid           database (the live one; there is no staging copy)
 #   PIPELINE_IMAGE=wandergrid-app:latest
 #   PIPELINE_MAX_CALLS=12            model calls per run (each ~30k tokens of overhead + the work)
 #   PIPELINE_MAX_ITEMS=4             entities started per run
@@ -73,7 +73,7 @@ e["DATABASE_URL"] = e["DATABASE_URL"].rsplit("/", 1)[0] + "/" + db
 print("\n".join(f"{k}={v}" for k, v in e.items() if v is not None))' "$DB" >"$ENVF"
 
 runner() {
-  # Same pattern as staging.sh migrate: ESM ignores NODE_PATH, so run a copy
+  # Same pattern as migrate-live.sh: ESM ignores NODE_PATH, so run a copy
   # next to a node_modules link to the image's full production modules.
   docker run --rm --network "$NET" --env-file "$ENVF" --cpus 0.5 -m 768m -u "$(id -u):$(id -g)" \
     -e PIPELINE_WORK=/work -e PIPELINE_BATCH="${PIPELINE_BATCH:-2}" \

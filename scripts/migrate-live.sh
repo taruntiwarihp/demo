@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Apply pending migrations to the LIVE FactTrail database.
-#   scripts/migrate-live.sh [image-tag]     (default: candidate)
+#   scripts/migrate-live.sh [image-tag]     (default: next)
 #
-# Order: run it on staging first (scripts/staging.sh migrate), then here, then
-# switch the live app to the new image. It
+# Called by scripts/release.sh (step 3) before the live app switches to the
+# new image. It
 #   1. dumps the live DB to /home/Tarun/backups/facttrail/pre-migrate-<ts>.dump
 #   2. runs scripts/migrate.ts from the given image (it carries the migrations)
 #      with a 5 s lock timeout, so it fails fast instead of queueing behind a
@@ -12,7 +12,7 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TAG=${1:-candidate}
+TAG=${1:-next}
 C="-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.server.yml"
 OUT=/home/Tarun/backups/facttrail
 mkdir -p "$OUT"

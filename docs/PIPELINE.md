@@ -77,7 +77,8 @@ Cost per call: ~30k tokens of CLI overhead before any work, plus the request
 - `cd tests && npx vitest run` — gates with planted problems (fake number,
   conflict, copied CC BY-SA text, bad licence, coordinates outside the city),
   verify, confidence, the call cap and kill switch (stub CLI), robots.txt.
-- `scripts/pipeline-selftest.sh` — in the image, against a staging DB, in a
-  rolled-back transaction: re-running each stage adds nothing; reply schemas.
-- `scripts/candidate.sh` runs both, then Playwright (incl. /admin/pipeline
-  requires a login).
+- `scripts/pipeline-selftest.sh` — in the image, against a throwaway copy of
+  the live DB (dropped after), in a rolled-back transaction: re-running each
+  stage adds nothing; reply schemas.
+- `scripts/release.sh` runs both, then Playwright against the live app (incl.
+  /admin/pipeline requires a login).

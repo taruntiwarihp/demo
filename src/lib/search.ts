@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { cities, entities, queryRoutes, searchLog, states } from '@/db/schema';
+import { isSmokeRequest } from '@/lib/client-ip';
 import { normaliseQuery } from '@/lib/format';
 import { placeRemainder } from '@/lib/place-words';
 import { CATEGORIES, routes, type Category } from '@/lib/routes';
@@ -408,11 +409,17 @@ async function finish(
 ): Promise<SearchResult> {
   const latencyMs = Math.round(performance.now() - started);
 
+  // Release smoke tests on the live site leave no trace in the log or the learned routes.
+  const smoke = await isSmokeRequest();
+  if (smoke) promote = false;
+
   // Logging is fire-and-forget: a search must never wait on its own telemetry.
-  void db
-    .insert(searchLog)
-    .values({ q: raw, qNorm, stage, resolved: !isFallback, destination, latencyMs })
-    .catch(() => {});
+  if (!smoke) {
+    void db
+      .insert(searchLog)
+      .values({ q: raw, qNorm, stage, resolved: !isFallback, destination, latencyMs })
+      .catch(() => {});
+  }
 
   // Promote anything stages 2-4 worked for into query_route, so the second
   // person to type it gets a stage-0 answer. This is the weekly gazetteer

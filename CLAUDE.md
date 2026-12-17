@@ -185,21 +185,24 @@ take its CPU, memory or AI quota.
 - **Compose = three files**:
   `docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.server.yml`.
   Hard limits there: app 1 CPU / 1.5 GB, postgres 1 CPU / 1 GB, redis 0.25 / 320 MB.
-- **Build** — compose v5 cannot build this image (`network: host` needs
-  `--allow`). Build with buildx using the build args from `compose config`:
-  `docker buildx build --load --network host --allow network.host -t wandergrid-app:candidate <args> .`
-  then `scripts/staging.sh up candidate`, run the tests, and only then
-  `docker tag wandergrid-app:candidate wandergrid-app:latest` +
-  `up -d --no-build --force-recreate app` + `scripts/prewarm-images.sh`.
-  Keep the previous image as `wandergrid-app:prev` for rollback.
+- **One environment** (owner, 2026-12-17): no staging copy, no parallel
+  worktrees. Every change ships with **`scripts/release.sh`**: unit tests →
+  build `wandergrid-app:next` (buildx; compose v5 cannot build this image) →
+  `scripts/migrate-live.sh next` (pg_dump + migrations, 5 s lock timeout) →
+  switch (`latest`→`prev`, `next`→`latest`, recreate app) → Playwright smoke
+  against the live app → automatic rollback to `prev` on failure → image
+  prewarm. Refuses during Indian market hours unless `FORCE=1`. A one-off data
+  step goes in `AFTER_MIGRATE='…'`. **Migrations must stay additive** so the
+  previous image runs on the migrated DB and a rollback needs no restore.
+  The owner approved going live after each phase without asking (2026-12-17).
 - **Pages render on first request** (ISR), not at build: `src/lib/prerender.ts`.
   `PRERENDER_ALL=1` at build restores full pre-rendering. The build still
   reads the DB for the few static pages (home, /india, sitemap).
-- **Staging**: `scripts/staging.sh refresh-db | refresh-cache | up [tag] | down`
-  → `127.0.0.1:3310`, own DB `facttrail_staging`, own image-cache volume.
-- **Tests**: `cd tests && npx vitest run` (unit) and `npx playwright test`
-  (browser smoke on staging; `BASE_URL=` to point elsewhere). Playwright is
-  pinned to 1.60.0 to reuse the browsers already in `~/.cache/ms-playwright`.
+- **Tests**: `cd tests && npx vitest run` (unit; needs the repo-root
+  `node_modules`) and `npx playwright test` (default `BASE_URL` is the live
+  app on 127.0.0.1:3300). Every test request sends `x-ft-smoke: 1`, so the
+  tests' searches and error reports are not stored. Playwright is pinned to
+  1.60.0 to reuse the browsers already in `~/.cache/ms-playwright`.
   `tests/` is excluded from the app tsconfig and from the Docker context.
 - **Backups**: `scripts/backup.sh` nightly 20:30 UTC → `gdrive:facttrail-backups/`
   (verified dump, 14 days + weekly, media weekly). `scripts/restore-drill.sh`
@@ -247,8 +250,6 @@ errors across 44 routes.
 
 Known gaps, stated plainly:
 
-- **`scripts/deploy.sh` assumes the bundled nginx and two compose files** —
-  do not run it on this server; use the build steps above.
 - **8 of the 20 launch cities.** Target is 20 cities / 200–300 places /
   60–100 food entries.
 - **Privacy / Terms / Contact / Disclosure pages do not exist** — the footer

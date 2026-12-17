@@ -2,18 +2,29 @@
 # =============================================================================
 # Content-pipeline tests that need Postgres and zod (tests/pipeline-db/).
 # They run inside the app image — the host tests/ folder has neither — against
-# a STAGING database, in one transaction that is always rolled back.
-# No model is called. Run by scripts/candidate.sh after the migrations.
+# a throwaway copy of the live database (made, used and dropped by this run:
+# one environment, nothing kept), in one transaction that is always rolled back.
+# No model is called. Run by scripts/release.sh after the migrations.
 #
-#   IMAGE_TAG=candidate STAGING_DB=facttrail_staging scripts/pipeline-selftest.sh
+#   IMAGE_TAG=next scripts/pipeline-selftest.sh
+#   TEST_DB=<existing copy> scripts/pipeline-selftest.sh   (use a copy you made)
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TAG=${IMAGE_TAG:-candidate}
-DB=${STAGING_DB:-facttrail_staging}
-[ "$DB" = "wandergrid" ] && { echo "refusing: the pipeline self-test never runs on the live database"; exit 1; }
+TAG=${IMAGE_TAG:-latest}
+PG=wandergrid-postgres
+psql_() { docker exec "$PG" sh -c "psql -U \"\$POSTGRES_USER\" -d postgres -qtAc \"$1\""; }
 ENVF=$(mktemp)
-trap 'rm -f "$ENVF"' EXIT
+if [ -n "${TEST_DB:-}" ]; then
+  DB=$TEST_DB
+  trap 'rm -f "$ENVF"' EXIT
+else
+  DB=facttrail_selftest_$(date -u +%Y%m%d%H%M%S)
+  trap 'rm -f "$ENVF"; psql_ "DROP DATABASE IF EXISTS $DB" >/dev/null 2>&1 || true' EXIT
+  psql_ "CREATE DATABASE $DB"
+  docker exec "$PG" sh -c "pg_dump -Fc -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" | pg_restore --no-owner -U \"\$POSTGRES_USER\" -d $DB"
+fi
+[ "$DB" = "wandergrid" ] && { echo "refusing: the pipeline self-test never runs on the live database"; exit 1; }
 docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.server.yml config --format json \
   | python3 -c '
 import json, sys

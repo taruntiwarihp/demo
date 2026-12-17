@@ -13,3 +13,23 @@ export function clientIp(h: Headers): string {
     'unknown'
   );
 }
+
+/**
+ * Release smoke tests run against the live site and send `x-ft-smoke: 1`
+ * (tests/playwright.config.ts). Such requests skip the writes that would
+ * otherwise pollute live data: search_log / query_routes, error_reports.
+ * Anyone can send the header, but it can only turn a write off, never on.
+ */
+export function isSmoke(h: Headers): boolean {
+  return h.get('x-ft-smoke') === '1';
+}
+
+/** isSmoke() for code with no request at hand; outside a request it is false. */
+export async function isSmokeRequest(): Promise<boolean> {
+  try {
+    const { headers } = await import('next/headers');
+    return isSmoke(await headers());
+  } catch {
+    return false;
+  }
+}

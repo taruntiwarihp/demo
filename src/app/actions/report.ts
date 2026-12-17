@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { entities, errorReports } from '@/db/schema';
 import { env } from '@/lib/env';
-import { clientIp } from '@/lib/client-ip';
+import { clientIp, isSmoke } from '@/lib/client-ip';
 
 export type ReportState = { ok: boolean; message: string } | null;
 
@@ -65,6 +65,9 @@ export async function reportError(_prev: ReportState, form: FormData): Promise<R
       .limit(1);
     entityId = e?.id ?? null;
   }
+
+  // Release smoke test on the live site: the whole path ran, nothing is stored.
+  if (isSmoke(await headers())) return { ok: true, message: 'Thank you. An editor will check it.' };
 
   await db.insert(errorReports).values({
     entityId,
