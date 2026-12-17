@@ -2,17 +2,25 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * One environment: the tests run against the live app (scripts/release.sh
- * points BASE_URL at 127.0.0.1:3300). Every request carries x-ft-smoke: 1, so
- * searches and error reports made by the tests are not stored.
+ * points BASE_URL at 127.0.0.1:3300). Every request to the site carries the
+ * cookie ft_smoke=1, so searches and error reports made by the tests are not
+ * stored. (A custom header would also reach the map-tile server and break its
+ * CORS preflight.)
  */
+const base = process.env.BASE_URL ?? 'http://127.0.0.1:3300';
+const host = new URL(base).hostname;
+
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
   workers: 2,
   reporter: [['list']],
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:3300',
-    extraHTTPHeaders: { 'x-ft-smoke': '1' },
+    baseURL: base,
+    storageState: {
+      cookies: [{ name: 'ft_smoke', value: '1', domain: host, path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' }],
+      origins: [],
+    },
     headless: true,
   },
   projects: [

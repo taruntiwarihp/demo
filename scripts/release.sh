@@ -6,7 +6,7 @@
 #   AFTER_MIGRATE='<cmd>' scripts/release.sh   also run a one-off data step after the migration
 #
 # One environment (owner, 2026-12-17): there is no staging copy. Safety comes
-# from the steps instead:
+# from the steps instead (errors anywhere after the switch roll back too):
 #   1. unit tests on the host (a suite that fails to load fails the release)
 #   2. build wandergrid-app:next (one build at a time, niced)
 #   3. scripts/migrate-live.sh next: pg_dump, then pending migrations with a
@@ -44,7 +44,7 @@ ARGS=$(docker compose $C config --format json | python3 -c 'import json,sys,shle
 exec 9>/tmp/facttrail-build.lock
 flock 9
 if ! eval nice -n 15 docker buildx build --load --network host --allow network.host -t wandergrid-app:next $ARGS . >>"$LOG" 2>&1; then
-  say "BUILD FAILED"; grep -nE "Error|error TS|Type error" "$LOG" | head -20; exit 1
+  say "BUILD FAILED"; grep -nE "Error|error TS|Type error" "$LOG" | head -20 || true; exit 1
 fi
 flock -u 9
 
@@ -59,11 +59,12 @@ fi
 
 say "3c/7 pipeline DB self-test (throwaway copy of the migrated DB, dropped after)"
 if ! IMAGE_TAG=next ./scripts/pipeline-selftest.sh >>"$LOG" 2>&1; then
-  grep -E "✖|fail" "$LOG" | tail -10; say "PIPELINE SELF-TEST FAILED (live app unchanged)"; exit 1
+  grep -E "✖|fail" "$LOG" | tail -10 || true; say "PIPELINE SELF-TEST FAILED (live app unchanged)"; exit 1
 fi
 grep -E "^ℹ (pass|fail)" "$LOG" | tail -2
 
 rollback() {
+  DONE=1  # the EXIT trap must not run it a second time
   say "ROLLING BACK to wandergrid-app:prev"
   docker tag wandergrid-app:prev wandergrid-app:latest
   docker compose $C up -d --no-build --force-recreate app >>"$LOG" 2>&1
@@ -73,6 +74,8 @@ rollback() {
 }
 
 say "4/7 switch the live app"
+SWITCHED=1
+trap '[ "${SWITCHED:-0}" = 1 ] && [ "${DONE:-0}" != 1 ] && rollback' EXIT
 docker tag wandergrid-app:latest wandergrid-app:prev
 docker tag wandergrid-app:next wandergrid-app:latest
 docker compose $C up -d --no-build --force-recreate app >>"$LOG" 2>&1
@@ -81,11 +84,14 @@ ok=0; for _ in $(seq 1 40); do curl -sf -o /dev/null "$BASE/api/health" && { ok=
 
 say "5/7 smoke tests against the live app"
 if ! (cd tests && BASE_URL="$BASE" npx playwright test) >>"$LOG" 2>&1; then
-  grep -E "✘|Error:|expect\(" "$LOG" | head -20
+  # "|| true": under pipefail, head closing the pipe (SIGPIPE, exit 141) would
+  # otherwise end the script before rollback runs — it did on 2026-12-17.
+  grep -E "✘|Error:|expect\(" "$LOG" | head -20 || true
   rollback
 fi
 grep -E "passed|skipped|failed" "$LOG" | tail -3
 
+DONE=1
 say "6/7 clean up"
 docker rmi wandergrid-app:next >/dev/null 2>&1 || true
 
