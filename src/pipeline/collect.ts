@@ -45,6 +45,7 @@ async function getText(url: string, f: Fetcher, accept = 'text/html,application/
 
 /* ── robots.txt (the subset that matters: User-agent * and ours, Disallow) ─ */
 
+/** `path` is the URL's path plus its query string, as robots rules see it. */
 export function robotsAllows(robots: string, path: string, agent = 'facttrailbot'): boolean {
   const groups: { agents: string[]; disallow: string[]; allow: string[] }[] = [];
   let cur: (typeof groups)[number] | null = null;
@@ -68,7 +69,12 @@ export function robotsAllows(robots: string, path: string, agent = 'facttrailbot
   const mine = groups.find((g) => g.agents.some((a) => agent.startsWith(a) && a !== '*'))
     ?? groups.find((g) => g.agents.includes('*'));
   if (!mine) return true;
-  const match = (rule: string) => path.startsWith(rule.replace(/\*.*$/, '').replace(/\$$/, ''));
+  // Google's rules: '*' matches any run of characters, a trailing '$' anchors the end.
+  const match = (rule: string) => {
+    const anchored = rule.endsWith('$');
+    const body = (anchored ? rule.slice(0, -1) : rule).replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    return new RegExp(`^${body}${anchored ? '$' : ''}`).test(path);
+  };
   const dis = Math.max(-1, ...mine.disallow.filter(match).map((r) => r.length));
   const al = Math.max(-1, ...mine.allow.filter(match).map((r) => r.length));
   return dis < 0 || al >= dis;
@@ -98,7 +104,7 @@ export async function fetchOfficial(
   const u = new URL(src.url);
   let robots = '';
   try { robots = await getText(`${u.origin}/robots.txt`, f, 'text/plain'); } catch { robots = ''; }
-  if (!robotsAllows(robots, u.pathname || '/')) throw new Error(`robots.txt disallows ${u.pathname}`);
+  if (!robotsAllows(robots, (u.pathname || '/') + u.search)) throw new Error(`robots.txt disallows ${u.pathname}${u.search}`);
   const text = htmlToText(await getText(src.url, f)).slice(0, DOC_CHARS);
   if (text.length < 200) throw new Error(`${src.url} has almost no text (${text.length} chars)`);
   return {

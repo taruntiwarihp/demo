@@ -23,6 +23,8 @@
 #   PIPELINE_BATCH=2                 entities per model call
 #   PIPELINE_USAGE_STOP=50 / PIPELINE_WEEK_STOP=70   plan % at which FactTrail stops
 #   PIPELINE_ENTITIES=1,18           only these entities (testing)
+#   PIPELINE_EXTRACT_RESEARCH_ONLY=1 also send Wikipedia/Wikivoyage-only entries to the
+#                                    extract call (default: skip — such claims stay low)
 #   PIPELINE_IGNORE_MARKET_HOURS=1   testing only
 #
 # Logs: logs/pipeline_YYYYMMDD.log (this script), logs/pipeline-cli.jsonl (every call).
@@ -76,6 +78,7 @@ runner() {
   docker run --rm --network "$NET" --env-file "$ENVF" --cpus 0.5 -m 768m -u "$(id -u):$(id -g)" \
     -e PIPELINE_WORK=/work -e PIPELINE_BATCH="${PIPELINE_BATCH:-2}" \
     -e PIPELINE_MODEL="${PIPELINE_MODEL:-sonnet}" -e PIPELINE_JUDGE_MODEL="${PIPELINE_JUDGE_MODEL:-}" \
+    -e PIPELINE_EXTRACT_RESEARCH_ONLY="${PIPELINE_EXTRACT_RESEARCH_ONLY:-0}" \
     -v "$WORK":/work "$IMAGE" \
     sh -c 'mkdir -p /tmp/p && cp -r /app/src /app/docs /tmp/p/ && ln -s /app/node_modules_full /tmp/p/node_modules \
            && cd /tmp/p && exec node --experimental-strip-types --no-warnings src/pipeline/runner.ts "$@"' sh "$@"

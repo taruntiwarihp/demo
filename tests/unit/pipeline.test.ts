@@ -303,6 +303,13 @@ describe('collector helpers', () => {
     expect(robotsAllows(robots, '/en/list/open/1')).toBe(true);
     expect(robotsAllows(robots, '/about')).toBe(true);
     expect(robotsAllows('', '/x')).toBe(true);
+    // UNESCO's real rules: wildcards must not turn into "disallow everything".
+    const unesco = 'User-agent: GPTBot\nDisallow: /\n\nUser-agent: * # all\ndisallow: *&search*\nDisallow: */list/*=*\ndisallow: *mode=rss* # feeds';
+    expect(robotsAllows(unesco, '/en/list/232/')).toBe(true);
+    expect(robotsAllows(unesco, '/en/list/?a=1')).toBe(false);
+    expect(robotsAllows(unesco, '/en/news/?mode=rss')).toBe(false);
+    expect(robotsAllows('User-agent: *\nDisallow: /*.pdf$', '/a/b.pdf')).toBe(false);
+    expect(robotsAllows('User-agent: *\nDisallow: /*.pdf$', '/a/b.pdf.html')).toBe(true);
   });
   it('rejects a Wikidata id that points somewhere else', () => {
     const amer = { name: 'Amer Fort', aliases: ['Amber Fort'], lat: 26.9855, lon: 75.8513 };

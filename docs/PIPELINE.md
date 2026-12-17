@@ -11,7 +11,7 @@ row) is the only way its copy reaches the site.
 | Stage | Who | What |
 |---|---|---|
 | collect | code | Wikidata item (checked: its coordinates must be within 3 km of ours, otherwise searched by name), Wikipedia + Wikivoyage text (CC BY-SA, **research only**), official URLs already in `sources` and the item's official website, if robots.txt allows. Never Google, Tripadvisor, Zomato, Booking. Wikidata claims (coordinates, inception, heritage status, website) become candidates here. |
-| extract | Claude CLI, Sonnet | Claims with a verbatim quote, strict JSON, zod-validated. Two entries per call. |
+| extract | Claude CLI, Sonnet | Claims with a verbatim quote, strict JSON, zod-validated. Two entries per call. **Skipped when no official page could be fetched**: claims from research-only text stay low confidence and never reach the writer, so the call would buy nothing (`PIPELINE_EXTRACT_RESEARCH_ONLY=1` sends them anyway, e.g. to hunt conflicts). |
 | verify | code | Quote must be in the document, numbers in the value must be in the quote, coordinates inside the city, same key + different value (against any stored fact, expired ones included) = **conflict, held for a person**. Confidence per §9.2 from source tiers and independent publishers. |
 | write | Claude CLI, Sonnet | Answer + blocks + FAQs from the fact list only (`docs/STYLE.md`). Skipped when fewer than 4 facts at medium or better (the page could not pass G6). |
 | gate | code | G1 grounding, G2 source reliability, G3 open conflicts, G4 licences + copied wording, G5 similarity, G6 entity minimum, G7 technical (auto-fixed). |

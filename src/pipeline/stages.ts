@@ -185,7 +185,13 @@ export async function runCollect(ctx: StageCtx, job: JobRow): Promise<void> {
       for (const c of codeCandidates) await insertCandidate(q, e.id, id, 4, c, 'code:wikidata');
     }
   }
-  const readable = docs.filter((d) => d.kind !== 'wikidata');
+  // Research-only text (Wikipedia, Wikivoyage) can never lift a claim above
+  // low confidence, so a model call over it alone buys nothing the writer may
+  // use. Without an official page the extract call is skipped (cost rule);
+  // PIPELINE_EXTRACT_RESEARCH_ONLY=1 reads research text anyway (conflict hunting).
+  const hasOfficial = docs.some((d) => d.kind === 'official');
+  const readable = hasOfficial || process.env.PIPELINE_EXTRACT_RESEARCH_ONLY === '1'
+    ? docs.filter((d) => d.kind !== 'wikidata') : [];
   const next = readable.length
     ? await enqueue(q, { targetId: e.id, stage: 'extract', input: readable.map((d) => d.contentHash).sort(), payload: { docIds }, runId: ctx.runId })
     : await enqueue(q, { targetId: e.id, stage: 'verify', input: { docs: docs.map((d) => d.contentHash).sort() }, runId: ctx.runId });
