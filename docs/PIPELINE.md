@@ -82,3 +82,69 @@ Cost per call: ~30k tokens of CLI overhead before any work, plus the request
   stage adds nothing; reply schemas.
 - `scripts/release.sh` runs both, then Playwright against the live app (incl.
   /admin/pipeline requires a login).
+
+## Phase 4 wave 0: India content (2026-12-17)
+
+**Targets.** `data/india-wave0.json`: the 8 live cities and 32 more, matched to
+the GeoNames rows by `geonamesId`. Darjeeling and Manali (Himachal) are not in
+cities15000 and are skipped (the only "Manali" there is a Chennai suburb).
+
+**Discovery** (`scripts/discover-places.ts`, code, no model). One Wikidata
+Query Service request per city (`wikibase:around`, radius from population or
+the file), classes in `src/pipeline/discover.ts` `CLASS_MAP` (forts, palaces,
+stepwells, ghats, gardens, lakes, markets, beaches, temples, mosques, churches,
+gurdwaras, museums …). An English Wikipedia article is required, demolished
+items are left out, items in fewer than 2 wikis are too thin. Ranked by
+sitelinks, top 12 per city, one per name and per spot (`samePlace`). New rows
+are `research` entries with coordinates, the Wikidata id, a Wikidata source
+(tier 4) and `attrs.discovery` (sitelinks, the item's own Commons image).
+Idempotent: the same Wikidata id anywhere, the same name in the city or the
+same spot is skipped; a published row is never changed.
+`--verify-ids` checks every stored Wikidata id (coordinates within 3 km, or a
+name search) and fixes wrong ones; on 2026-12-17 all five seeded ids were
+wrong (Amer Fort, Hawa Mahal, Jantar Mantar, Humayun's Tomb, Qutb Minar).
+The collector now writes a verified replacement id back too.
+
+**Images.** `npm run images:fetch -- --wave0` (heroes for target cities and
+their draft places; the item's own Wikidata image first, through the same
+Commons licence gate), then `images:localize` (stops at `FT_MEDIA_CAP_MB`,
+default 8192) and `images:shrink`. `public/media` is baked into the image, so
+new media goes live with the next release.
+
+**Research policy (owner, 2026-12-17; `PIPELINE_RESEARCH_FACTS=1`).** Official
+sites mostly block us, so a claim quoted verbatim from Wikipedia or Wikivoyage
+may stand at **medium** confidence. Never high: it never carries a price or
+opening hours (G2 wants those high, and the writer list now leaves out a key
+fact below high). G6 accepts a tier 4 (open data) source as the best one and
+says so in its notes; the editor sees it on the review card. Without the flag
+everything behaves as before.
+
+**Night run.** `pickTargets` (runner.ts): never-written entries first, fair
+across cities (rank 1 of every city before rank 2 of any), drafts before
+rewrites of live pages, and an entry already started in this cycle is skipped.
+Batch size per stage: `PIPELINE_BATCH` or `PIPELINE_BATCH_EXTRACT / _WRITE /
+_JUDGE`. The cron line (`scripts/pipeline.cron`) runs 9 entries, 3 per call, at
+most 12 calls. `PIPELINE_DRY_RUN=1 scripts/pipeline-night.sh` runs every guard
+and prints what a run would start, without a run row, a job or a model call.
+
+**Review.** /admin/queue lists drafts oldest first, filters by city and by
+"ready / failed a gate", and counts "reviewed of the first 200". Approving a
+new place does not publish it unless its city is live: it waits as `approved`.
+
+**City pages.** A target city stays a noindex place card until it is published
+from /admin/cities. The rule is `src/lib/city-publish.ts` (checked again on the
+server): an editor-approved intro of 40–160 words that passes G10, no
+unsourced best months, at least 8 approved or live places with a photo across
+at least 2 categories, and a city photo. Publishing also publishes the region
+if it is not live, and the city's approved places. The sitemap lists a place
+only under a live city.
+
+**Not done in this pass.**
+- AI-written city intros. The intro is written (or pasted) and approved by an
+  editor on /admin/cities. The next step is a `city` target in the pipeline:
+  writer input = the city's gazetteer columns + its approved places' facts,
+  the same gates (G1, G4, G10) and judge, then this same approval.
+- Neighbourhoods (roadmap §6 asks for 3) are not checked: no source yet.
+- Cities with fewer than 8 discovered places (e.g. Rishikesh, Jaisalmer,
+  Bikaner, Pushkar, Mount Abu, Aurangabad) need food or culture entries from
+  another source before they can be published.

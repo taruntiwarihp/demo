@@ -214,8 +214,8 @@ take its CPU, memory or AI quota.
 - **AI jobs** (from Phase 3) never use the EvenStocks Claude subscription
   without the owner's decision (roadmap §23), and never run on a short timer.
   The owner chose the Claude CLI with Sonnet (2026-12-16). The content
-  pipeline is `scripts/pipeline-night.sh` (one run a night, line in
-  `scripts/pipeline.cron`, installed by the owner): runner in the app image,
+  pipeline is `scripts/pipeline-night.sh` (one run a night at 22:00 UTC, line
+  in `scripts/pipeline.cron`, installed in the crontab 2026-12-17): runner in the app image,
   `claude -p` on the host via `scripts/pipeline-call.sh`, every call logged
   in `llm_calls` + `logs/pipeline-cli.jsonl`, kill switch `PIPELINE_STOP`.
   **It never publishes**: drafts wait in /admin/queue for an editor. Prompts
@@ -241,6 +241,14 @@ take its CPU, memory or AI quota.
 - Search stage 1b looks up `geo_names` (exact, normalised); 2b is a trigram
   fallback that is never promoted into `query_routes`.
 
+## Phase 4 wave 0 (India, 2026-12-17)
+
+`data/india-wave0.json` (40 target cities) → `scripts/discover-places.ts`
+(Wikidata places as `research` drafts) → `images:fetch -- --wave0` → the night
+pipeline (owner research policy `PIPELINE_RESEARCH_FACTS=1`) → /admin/queue →
+/admin/cities publishes a new city once `src/lib/city-publish.ts` passes.
+Details and what is left: `docs/PIPELINE.md`, last section.
+
 ## State of play
 
 Local is complete and verified: 84 pre-rendered pages, 8 cities, 32 entries,
@@ -258,9 +266,9 @@ Known gaps, stated plainly:
   sources through `entity_sources`. The pipeline fills it (with the quote)
   only for facts it promotes on approval; computed confidence applies to
   those, and hand-entered facts keep the confidence an editor set.
-- **Several seed Wikidata ids are wrong** (Amer Fort's points at a Russian
-  village, Humayun's Tomb's at mainland South-East Asia). The collector
-  refuses an id whose coordinates are over 3 km from ours and searches by
-  name instead; /admin/pipeline shows the id it used.
+- **Seed Wikidata ids were wrong** (all five). Fixed 2026-12-17 with
+  `scripts/discover-places.ts --verify-ids`; the collector still refuses an id
+  whose coordinates are over 3 km from ours, searches by name, and now writes
+  the verified id back.
 - **No Pexels/Unsplash keys.** Wikimedia covers monuments well and food poorly;
   those adapters are written and waiting on credentials.

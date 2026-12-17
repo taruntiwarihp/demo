@@ -21,6 +21,7 @@ export function VersionReview({ v }: { v: ReviewVersion }) {
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 id={`v${v.id}-title`} className="text-[16px] font-semibold">
           <Link href={routes.admin.entity(v.entityId)} className="hover:underline">{v.entityName}</Link>
+          {v.cityName && <span className="ml-2 text-[13px] font-normal text-ink-soft">{v.cityName}</span>}
         </h3>
         <StateBadge state={v.status} />
         <span className="text-[12px] text-ink-soft">
@@ -67,7 +68,7 @@ export function VersionReview({ v }: { v: ReviewVersion }) {
           <a className="text-link underline" href={`https://www.wikidata.org/wiki/${v.wikidataSuggestion}`} target="_blank" rel="noreferrer">
             {v.wikidataSuggestion}
           </a>{' '}
-          (found by name and position; the entry&apos;s stored id was empty or pointed elsewhere).
+          (found by name and position, within 3 km, and written to the entry; its stored id was empty or pointed elsewhere).
         </p>
       )}
 
@@ -87,7 +88,7 @@ export function VersionReview({ v }: { v: ReviewVersion }) {
             <input name="note" className="ml-2 h-9 w-56 rounded-lg border border-[#E3E0DA] px-2 text-[13px]" />
           </label>
           <Button variant="primary" type="submit" disabled={criticalFailed || v.status !== 'editor_review'}>
-            Approve and publish
+            {v.entityState === 'published' ? 'Approve and publish' : 'Approve'}
           </Button>
         </form>
         <form action={rejectVersion.bind(null, v.id)}>

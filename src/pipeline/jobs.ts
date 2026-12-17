@@ -106,8 +106,17 @@ export interface Budget { maxCalls: number; callsUsed: number; pending: number }
  * cap. `capped` is true when work was left behind because of the cap — the
  * run then ends as stopped_cap rather than done.
  */
+export type BatchSizes = number | Partial<Record<'extract' | 'write' | 'judge', number>>;
+
+/** Items per model call for a purpose. One cold CLI call costs ~30k tokens before any work,
+ *  so batching several entries into one call is the main saving. */
+export function batchFor(batch: BatchSizes, purpose: 'extract' | 'write' | 'judge'): number {
+  const n = typeof batch === 'number' ? batch : batch[purpose] ?? 2;
+  return Math.max(1, Math.floor(n));
+}
+
 export function planRequests<T extends { id: number; stage: Stage }>(
-  jobs: T[], budget: Budget, batch: number,
+  jobs: T[], budget: Budget, batch: BatchSizes,
 ): { requests: { purpose: 'extract' | 'write' | 'judge'; jobs: T[] }[]; capped: boolean } {
   let left = Math.max(0, budget.maxCalls - budget.callsUsed - budget.pending);
   const groups = new Map<string, T[]>();
@@ -121,9 +130,10 @@ export function planRequests<T extends { id: number; stage: Stage }>(
   let capped = false;
   for (const [k, list] of groups) {
     const purpose = k.split(':')[0] as 'extract' | 'write' | 'judge';
-    for (let i = 0; i < list.length; i += batch) {
+    const size = batchFor(batch, purpose);
+    for (let i = 0; i < list.length; i += size) {
       if (left <= 0) { capped = true; break; }
-      requests.push({ purpose, jobs: list.slice(i, i + batch) });
+      requests.push({ purpose, jobs: list.slice(i, i + size) });
       left--;
     }
   }

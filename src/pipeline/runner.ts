@@ -28,7 +28,13 @@ import {
 import { hashOf } from './text.ts';
 
 const WORK = process.env.PIPELINE_WORK || '/work';
-const BATCH = Math.max(1, Number(process.env.PIPELINE_BATCH || 2));
+const BATCH_DEFAULT = Math.max(1, Number(process.env.PIPELINE_BATCH || 2));
+/** Per purpose: PIPELINE_BATCH_EXTRACT / _WRITE / _JUDGE override PIPELINE_BATCH. */
+const BATCH = {
+  extract: Number(process.env.PIPELINE_BATCH_EXTRACT || BATCH_DEFAULT),
+  write: Number(process.env.PIPELINE_BATCH_WRITE || BATCH_DEFAULT),
+  judge: Number(process.env.PIPELINE_BATCH_JUDGE || BATCH_DEFAULT),
+};
 const RADIUS_KM = Number(process.env.PIPELINE_CITY_RADIUS_KM || 40);
 const JUDGE_MODEL = process.env.PIPELINE_JUDGE_MODEL || MODEL;
 const CODE_STAGES: Stage[] = ['collect', 'verify', 'gate', 'queue'];
@@ -141,6 +147,38 @@ export async function writeRequests(ctx: StageCtx, runId: number, maxCalls: numb
   return { requests: written.length, capped: plan.capped, due: due.length, callsUsed: used };
 }
 
+/* ── which entries a run starts ─────────────────────────────────────────── */
+
+/**
+ * Fair across cities: each city's entries are ranked (never-written first,
+ * then most-linked, then oldest version), and the run takes rank 1 of every
+ * city before rank 2 of any. Unpublished entries (wave 0) go before rewrites
+ * of live pages. An entry whose collect job for this cycle already exists is
+ * skipped: re-enqueueing it would add nothing and waste the slot.
+ */
+export async function pickTargets(q: Q, maxItems: number, cycle: string): Promise<number[]> {
+  const collectHash = hashOf({ cycle });
+  const rows = await q<{ id: number }>(
+    `WITH c AS (
+       SELECT e.id, e.city_id, e.state, e.popularity,
+              (SELECT MAX(v.created_at) FROM page_versions v WHERE v.entity_id = e.id) AS last_version
+         FROM entities e
+        WHERE e.state IN ('published', 'draft', 'research', 'needs_recheck')
+          AND NOT EXISTS (SELECT 1 FROM content_jobs j
+                           WHERE j.target_type = 'entity' AND j.target_id = e.id AND j.stage = 'collect' AND j.input_hash = $2)
+     ), r AS (
+       SELECT c.*, ROW_NUMBER() OVER (
+                PARTITION BY c.city_id, (c.state = 'published')
+                ORDER BY c.last_version NULLS FIRST, c.popularity DESC, c.id) AS rn
+         FROM c
+     )
+     SELECT id FROM r
+      ORDER BY (state = 'published'), (last_version IS NOT NULL), rn, city_id NULLS LAST, id
+      LIMIT $1`,
+    [maxItems, collectHash]);
+  return rows.map((r) => r.id);
+}
+
 /* ── commands ────────────────────────────────────────────────────────────── */
 
 async function main() {
@@ -166,12 +204,7 @@ async function main() {
       const released = await releaseWaiting(q);
       const ids = arg('entities')?.split(',').map(Number).filter(Boolean);
       const cycle = arg('cycle') || 'c1';
-      const targets = ids?.length ? ids.slice(0, maxItems) : (await q<{ id: number }>(
-        // Pages never through the pipeline first, then the ones whose last version is oldest.
-        `SELECT e.id FROM entities e
-          WHERE e.state IN ('published', 'draft', 'research', 'needs_recheck')
-          ORDER BY (SELECT MAX(created_at) FROM page_versions v WHERE v.entity_id = e.id) NULLS FIRST, e.id
-          LIMIT $1`, [maxItems])).map((r) => r.id);
+      const targets = ids?.length ? ids.slice(0, maxItems) : await pickTargets(q, maxItems, cycle);
       let created = 0;
       for (const t of targets) {
         const e = await enqueue(q, { targetId: t, stage: 'collect', input: { cycle }, runId: id });
@@ -194,13 +227,23 @@ async function main() {
       await q('UPDATE pipeline_runs SET status = $2, finished_at = NOW(), note = $3 WHERE id = $1',
         [runIdArg, status, arg('note') ?? null]);
       console.log(JSON.stringify({ run: runIdArg, status, released }));
+    } else if (cmd === 'plan') {
+      // Read-only: which entries a run would start (PIPELINE_DRY_RUN=1 in the night script).
+      const maxItems = Number(arg('max-items') || 2);
+      const ids = await pickTargets(q, maxItems, arg('cycle') || 'c1');
+      const named = ids.length ? await q<{ id: number; name: string; city: string | null; state: string }>(
+        `SELECT e.id, e.name, c.name AS city, e.state::text AS state FROM entities e LEFT JOIN cities c ON c.id = e.city_id
+          WHERE e.id = ANY($1::int[])`, [ids]) : [];
+      const order = new Map(ids.map((id, i) => [id, i]));
+      named.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+      console.log(JSON.stringify({ wouldStart: named, batch: BATCH }));
     } else if (cmd === 'status') {
       const jobs = await q('SELECT stage, status::text, COUNT(*)::int AS n FROM content_jobs GROUP BY 1, 2 ORDER BY 1, 2');
       const versions = await q('SELECT status, COUNT(*)::int AS n FROM page_versions GROUP BY 1');
       const calls = await q(`SELECT COUNT(*)::int AS n FROM llm_calls WHERE started_at >= date_trunc('month', NOW())`);
       console.log(JSON.stringify({ jobs, versions, callsThisMonth: calls[0] }, null, 1));
     } else {
-      throw new Error('usage: runner.ts start-run | step --run R | finish-run --run R --status S | status');
+      throw new Error('usage: runner.ts start-run | step --run R | finish-run --run R --status S | plan --max-items N | status');
     }
   } finally {
     await pool.end();

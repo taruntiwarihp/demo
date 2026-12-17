@@ -4,11 +4,11 @@
  * `build*Input` makes the request the host sends to the Claude CLI, and
  * `apply*` stores the reply. Every write is keyed so a re-run adds nothing.
  */
-import { CONFIDENCE_RANK, TIER_BY_DOC_KIND, type Confidence } from './confidence.ts';
+import { CONFIDENCE_RANK, TIER_BY_DOC_KIND, researchPolicyFromEnv, type Confidence } from './confidence.ts';
 import {
   fetchOfficial, fetchWikidata, fetchWikiText, searchWikidata, wikidataMatches, type FetchedDoc, type CodeCandidate,
 } from './collect.ts';
-import { decideNext, judgeGates, gateG3, runCodeGates } from './gates.ts';
+import { decideNext, judgeGates, gateG3, runCodeGates, KEY_FACT_TYPES } from './gates.ts';
 import { enqueue, failJob, finishJob, type JobRow, type Q } from './jobs.ts';
 import type { ExtractReply, JudgeReply, WriteReply } from './schemas.ts';
 import { hashOf, normaliseValue } from './text.ts';
@@ -121,8 +121,11 @@ export async function runCollect(ctx: StageCtx, job: JobRow): Promise<void> {
   let enwikivoyage: string | null = null;
 
   // The stored Wikidata id is used only if it is really this place; otherwise
-  // search by name. A found id is a suggestion for an editor, never written back.
+  // search by name. A found id passed the same check (coordinates within 3 km),
+  // so it is written back to the entry (the id renders nowhere public) and
+  // shown to the editor; the old value stays in the job payload.
   let wikidataSuggestion: string | null = null;
+  let wikidataReplaced: string | null = null;
   let wd: Awaited<ReturnType<typeof fetchWikidata>> | null = null;
   try {
     if (e.wikidata_id) {
@@ -132,7 +135,12 @@ export async function runCollect(ctx: StageCtx, job: JobRow): Promise<void> {
     }
     if (!wd) {
       const found = await searchWikidata(e, f);
-      if (found) { wd = await fetchWikidata(found, f); wikidataSuggestion = found; }
+      if (found) {
+        wd = await fetchWikidata(found, f);
+        wikidataSuggestion = found;
+        wikidataReplaced = e.wikidata_id;
+        await q('UPDATE entities SET wikidata_id = $2 WHERE id = $1 AND wikidata_id IS DISTINCT FROM $2', [e.id, found]);
+      }
     }
   } catch (err) { errors.push(`wikidata: ${(err as Error).message}`); }
   if (wd) {
@@ -195,7 +203,7 @@ export async function runCollect(ctx: StageCtx, job: JobRow): Promise<void> {
   const next = readable.length
     ? await enqueue(q, { targetId: e.id, stage: 'extract', input: readable.map((d) => d.contentHash).sort(), payload: { docIds }, runId: ctx.runId })
     : await enqueue(q, { targetId: e.id, stage: 'verify', input: { docs: docs.map((d) => d.contentHash).sort() }, runId: ctx.runId });
-  await finishJob(q, job.id, { docs: docs.length, errors, wikidataSuggestion, next: next.id });
+  await finishJob(q, job.id, { docs: docs.length, errors, wikidataSuggestion, wikidataReplaced, next: next.id });
 }
 
 /* ── extract (model) ─────────────────────────────────────────────────────── */
@@ -271,9 +279,10 @@ export async function runVerify(ctx: StageCtx, job: JobRow): Promise<void> {
     candidates: rows.map((r) => ({
       id: r.id, type: r.type, key: r.key, value: r.value, quote: r.quote, tier: r.tier,
       publisher: r.publisher || PUBLISHER_BY_KIND[r.kind] || new URL(r.url).hostname,
-      sourceTitle: r.title, docText: r.text,
+      sourceTitle: r.title, docText: r.text, research: r.kind === 'wikipedia' || r.kind === 'wikivoyage',
     })),
     liveFacts: stored,
+    policy: researchPolicyFromEnv(),
   });
   for (const c of result.candidates) {
     await q(
@@ -297,6 +306,8 @@ export async function runVerify(ctx: StageCtx, job: JobRow): Promise<void> {
     const r = rows.find((x) => x.id === c.id)!;
     if (c.status !== 'verified' || !c.confidence || CONFIDENCE_RANK[c.confidence] < CONFIDENCE_RANK.medium) continue;
     if (liveKeys.has(r.key) || NOT_FOR_PROSE.has(r.type)) continue;
+    // Hours and prices must be high to appear in prose (G2): a medium one would only fail the page.
+    if (KEY_FACT_TYPES.has(r.type) && c.confidence !== 'high') continue;
     const cur = best.get(r.key);
     const rank = CONFIDENCE_RANK[c.confidence];
     // Ties go to the lower id so a re-run builds the same writer input (and so the same job key).
@@ -438,6 +449,7 @@ export async function gateContext(q: Q, entityId: number, factRefs: string[], ci
     research,
     openConflicts: conflicts,
     sameTypeTexts: others.map((o) => ({ entityId: o.id, text: o.text ?? '' })),
+    researchFacts: researchPolicyFromEnv().researchCounts,
   };
 }
 

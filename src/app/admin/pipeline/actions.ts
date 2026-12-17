@@ -7,6 +7,7 @@ import { db } from '@/db';
 import { audit, requireRole } from '@/lib/admin-guard';
 import { FACT_TYPES, expiryFor, parseNumeric, type FactTypeKey } from '@/lib/facts';
 import { routes } from '@/lib/routes';
+import { stateAfterApproval } from '@/lib/city-publish';
 
 /* ===========================================================================
    Pipeline review actions. Same order as app/admin/actions.ts: role check,
@@ -108,17 +109,25 @@ export async function approveVersion(versionId: number, formData?: FormData) {
                     last_verified_at = (SELECT MAX(verified_at) FROM facts WHERE entity_id = ${entityId}),
                     next_recheck_at = (SELECT MIN(expires_at) FROM facts WHERE entity_id = ${entityId})
                   WHERE id = ${entityId}`);
+    // A new entry (wave 0) goes live with its approval only when its city is live;
+    // otherwise it waits as `approved` and publishes with the city (/admin/cities).
+    const [place] = await run<{ state: string; city_state: string | null }>(sql`
+      SELECT e.state::text AS state, c.state::text AS city_state FROM entities e LEFT JOIN cities c ON c.id = e.city_id
+       WHERE e.id = ${entityId}`);
+    const nextState = place ? stateAfterApproval(place.state, place.city_state) : null;
+    if (nextState) await run(sql`UPDATE entities SET state = ${nextState}::editorial_state WHERE id = ${entityId}`);
     await run(sql`UPDATE page_versions SET status = 'approved', reviewed_by = ${session.userId}, reviewed_at = NOW(),
                     review_note = ${note} WHERE id = ${versionId}`);
     return {
       entityId,
+      stateChange: nextState ? { from: place!.state, to: nextState } : null,
       before: { answer: before?.answer ?? null, blocks: beforeBlocks, faqs: beforeFaqs },
       after: { versionId, answer: v.answer, blocks: v.blocks.length, faqs: v.faqs.length, promotedFacts: promoted },
     };
   });
 
   await audit(session.userId, 'version.approve', { table: 'page_versions', id: versionId }, {
-    before: result.before, after: result.after, note: note ?? undefined,
+    before: result.before, after: { ...result.after, stateChange: result.stateChange }, note: note ?? undefined,
   });
   revalidatePath('/', 'layout');
 }

@@ -48,6 +48,8 @@ export interface GateContext {
   openConflicts: { key: string }[];
   /** Current copy of other pages of the same category. */
   sameTypeTexts: { entityId: number; text: string }[];
+  /** Owner research policy (PIPELINE_RESEARCH_FACTS=1): G6 accepts a tier 4 source as the best one. */
+  researchFacts?: boolean;
 }
 
 export interface GateResult {

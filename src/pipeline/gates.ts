@@ -204,7 +204,12 @@ export function gateG6(copy: DraftCopy, ctx: GateContext): GateResult {
   if (usable.length < 4) reasons.push(`${usable.length} facts at medium confidence or better; the minimum is 4`);
   const publishers = new Set(ctx.sources.map((s) => s.publisher.trim().toLowerCase()).filter(Boolean));
   if (publishers.size < 2) reasons.push(`${publishers.size} independent source(s); the minimum is 2`);
-  if (!ctx.sources.some((s) => s.tier <= 3)) reasons.push('no tier 1–3 source');
+  const notes: string[] = [];
+  if (!ctx.sources.some((s) => s.tier <= 3)) {
+    // Owner policy 2026-12-17: research-sourced pages are allowed, with an open-data (tier 4) source at least.
+    if (ctx.researchFacts && ctx.sources.some((s) => s.tier <= 4)) notes.push('no tier 1–3 source: research-sourced page (owner policy), best source is tier 4');
+    else reasons.push('no tier 1–3 source');
+  }
   const { lat, lon } = ctx.entity;
   if (lat == null || lon == null) reasons.push('no coordinates');
   else if (ctx.city.lat != null && ctx.city.lon != null) {
@@ -215,7 +220,8 @@ export function gateG6(copy: DraftCopy, ctx: GateContext): GateResult {
   if (!copy.answer.trim()) reasons.push('no answer block');
   if (copy.blocks.length < 2) reasons.push(`${copy.blocks.length} copy block(s); the minimum is 2`);
   if (copy.faqs.length < 2) reasons.push(`${copy.faqs.length} FAQ(s); the minimum is 2`);
-  return { gate: 'G6', passed: reasons.length === 0, critical: true, score: null, reasons };
+  // A passing gate may carry notes (shown to the editor); only failures block.
+  return { gate: 'G6', passed: reasons.length === 0, critical: true, score: null, reasons: reasons.length ? reasons : notes };
 }
 
 /* ── G7 technical (not critical; fixed in place) ─────────────────────────── */

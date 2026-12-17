@@ -59,6 +59,7 @@ export interface ReviewVersion {
   id: number;
   entityId: number;
   entityName: string;
+  cityName: string | null;
   entityState: string;
   status: string;
   model: string;
@@ -75,20 +76,48 @@ export interface ReviewVersion {
   wikidataSuggestion: string | null;
 }
 
-/** Generated versions waiting on a person, newest first, with what the page says now. */
-export async function versionsForReview(limit = 20): Promise<ReviewVersion[]> {
+/** Owner review mode (roadmap §23): every one of the first 200 generated pages is read by a person. */
+export const FULL_REVIEW_PAGES = 200;
+
+export async function reviewProgress() {
+  const [r] = await rows<{ reviewed: number; approved: number; rejected: number; waiting: number; failed: number }>(sql`
+    SELECT COUNT(*) FILTER (WHERE status IN ('approved', 'rejected') AND reviewed_at IS NOT NULL)::int AS reviewed,
+           COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
+           COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
+           COUNT(*) FILTER (WHERE status = 'editor_review')::int AS waiting,
+           COUNT(*) FILTER (WHERE status = 'gate_failed')::int AS failed
+      FROM page_versions`);
+  return { ...(r ?? { reviewed: 0, approved: 0, rejected: 0, waiting: 0, failed: 0 }), of: FULL_REVIEW_PAGES };
+}
+
+/** Cities that have a version waiting, for the queue's city filter. */
+export async function reviewCities() {
+  return rows<{ slug: string; name: string; n: number }>(sql`
+    SELECT c.slug, c.name, COUNT(*)::int AS n
+      FROM page_versions v JOIN entities e ON e.id = v.entity_id JOIN cities c ON c.id = e.city_id
+     WHERE v.status IN ('editor_review', 'gate_failed')
+     GROUP BY c.slug, c.name ORDER BY c.name`);
+}
+
+/** Generated versions waiting on a person, OLDEST first (the order they should be read in), with what the page says now. */
+export async function versionsForReview(
+  limit = 20, opts: { citySlug?: string; status?: 'editor_review' | 'gate_failed' } = {},
+): Promise<ReviewVersion[]> {
+  const statuses = opts.status ? [opts.status] : ['editor_review', 'gate_failed'];
   const vs = await rows<{
+    city_name: string | null;
     id: number; entity_id: number; name: string; state: string; status: string; model: string; prompt_version: string;
     rewrite_no: number; outcome: string | null; created_at: Date; judge: ReviewVersion['judge']; answer: string | null;
     blocks: ReviewVersion['blocks']; faqs: ReviewVersion['faqs']; current_answer: string | null; suggestion: string | null;
   }>(sql`
-    SELECT v.id, v.entity_id, e.name, e.state::text AS state, v.status, v.model, v.prompt_version, v.rewrite_no, v.outcome,
+    SELECT v.id, v.entity_id, e.name, c.name AS city_name, e.state::text AS state, v.status, v.model, v.prompt_version, v.rewrite_no, v.outcome,
            v.created_at, v.judge, v.answer, v.blocks, v.faqs, e.answer AS current_answer,
            (SELECT c.payload->>'wikidataSuggestion' FROM content_jobs c
              WHERE c.target_id = v.entity_id AND c.stage = 'collect' ORDER BY c.id DESC LIMIT 1) AS suggestion
-      FROM page_versions v JOIN entities e ON e.id = v.entity_id
-     WHERE v.status IN ('editor_review', 'gate_failed')
-     ORDER BY v.created_at DESC LIMIT ${limit}`);
+      FROM page_versions v JOIN entities e ON e.id = v.entity_id LEFT JOIN cities c ON c.id = e.city_id
+     WHERE v.status IN (${sql.join(statuses.map((s) => sql`${s}`), sql`, `)})
+       AND (${opts.citySlug ?? null}::text IS NULL OR c.slug = ${opts.citySlug ?? null})
+     ORDER BY v.created_at, v.id LIMIT ${limit}`);
   if (!vs.length) return [];
   const ids = vs.map((v) => v.id);
   const entityIds = [...new Set(vs.map((v) => v.entity_id))];
@@ -107,6 +136,7 @@ export async function versionsForReview(limit = 20): Promise<ReviewVersion[]> {
     id: v.id,
     entityId: v.entity_id,
     entityName: v.name,
+    cityName: v.city_name,
     entityState: v.state,
     status: v.status,
     model: v.model,

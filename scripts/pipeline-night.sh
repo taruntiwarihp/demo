@@ -20,11 +20,16 @@
 #   PIPELINE_IMAGE=wandergrid-app:latest
 #   PIPELINE_MAX_CALLS=12            model calls per run (each ~30k tokens of overhead + the work)
 #   PIPELINE_MAX_ITEMS=4             entities started per run
-#   PIPELINE_BATCH=2                 entities per model call
+#   PIPELINE_BATCH=2                 entities per model call (PIPELINE_BATCH_EXTRACT / _WRITE / _JUDGE per stage)
 #   PIPELINE_USAGE_STOP=50 / PIPELINE_WEEK_STOP=70   plan % at which FactTrail stops
 #   PIPELINE_ENTITIES=1,18           only these entities (testing)
 #   PIPELINE_EXTRACT_RESEARCH_ONLY=1 also send Wikipedia/Wikivoyage-only entries to the
 #                                    extract call (default: skip — such claims stay low)
+#   PIPELINE_RESEARCH_FACTS=1        owner policy 2026-12-17: a verbatim-quoted research claim
+#                                    may stand at medium (never high: no prices or hours), and
+#                                    G6 accepts tier 4 as the best source (docs/PIPELINE.md)
+#   PIPELINE_DRY_RUN=1               every guard, the plan reading and start/finish of a run, but
+#                                    the CLI is a stub that sends nothing (no model call is made)
 #   PIPELINE_IGNORE_MARKET_HOURS=1   testing only
 #
 # Logs: logs/pipeline_YYYYMMDD.log (this script), logs/pipeline-cli.jsonl (every call).
@@ -77,12 +82,21 @@ runner() {
   # next to a node_modules link to the image's full production modules.
   docker run --rm --network "$NET" --env-file "$ENVF" --cpus 0.5 -m 768m -u "$(id -u):$(id -g)" \
     -e PIPELINE_WORK=/work -e PIPELINE_BATCH="${PIPELINE_BATCH:-2}" \
+    -e PIPELINE_BATCH_EXTRACT="${PIPELINE_BATCH_EXTRACT:-}" -e PIPELINE_BATCH_WRITE="${PIPELINE_BATCH_WRITE:-}" \
+    -e PIPELINE_BATCH_JUDGE="${PIPELINE_BATCH_JUDGE:-}" -e PIPELINE_RESEARCH_FACTS="${PIPELINE_RESEARCH_FACTS:-0}" \
     -e PIPELINE_MODEL="${PIPELINE_MODEL:-sonnet}" -e PIPELINE_JUDGE_MODEL="${PIPELINE_JUDGE_MODEL:-}" \
     -e PIPELINE_EXTRACT_RESEARCH_ONLY="${PIPELINE_EXTRACT_RESEARCH_ONLY:-0}" \
     -v "$WORK":/work "$IMAGE" \
     sh -c 'mkdir -p /tmp/p && cp -r /app/src /app/docs /tmp/p/ && ln -s /app/node_modules_full /tmp/p/node_modules \
            && cd /tmp/p && exec node --experimental-strip-types --no-warnings src/pipeline/runner.ts "$@"' sh "$@"
 }
+
+# ── dry run: guards passed; show what a run would start, write nothing, call nothing ──
+if [ "${PIPELINE_DRY_RUN:-0}" = "1" ]; then
+  out=$(runner plan --max-items "$MAX_ITEMS" ${PIPELINE_CYCLE:+--cycle "$PIPELINE_CYCLE"}) || { log "dry run: plan failed: $out"; exit 1; }
+  log "DRY RUN (no run row, no job, no model call). caps: $MAX_CALLS calls, $MAX_ITEMS items. would start: $out"
+  exit 0
+fi
 
 # ── the run ─────────────────────────────────────────────────────────────────
 START_ARGS=(start-run --max-calls "$MAX_CALLS" --max-items "$MAX_ITEMS")

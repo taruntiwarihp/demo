@@ -9,7 +9,7 @@ import { routes } from '@/lib/routes';
 import { formatDate } from '@/lib/format';
 import { PageHeader, Table, Th, Td, StateBadge, EmptyRow } from '@/components/admin/ui';
 import { VersionReview } from '@/components/admin/VersionReview';
-import { versionsForReview } from '@/lib/pipeline-admin';
+import { reviewCities, reviewProgress, versionsForReview } from '@/lib/pipeline-admin';
 
 export const metadata = { title: 'Approval queue' };
 export const dynamic = 'force-dynamic';
@@ -23,11 +23,22 @@ export const dynamic = 'force-dynamic';
  * They are different problems but the same decision — "does this go out, or
  * does it come down".
  */
-export default async function QueuePage() {
+export default async function QueuePage({ searchParams }: { searchParams: Promise<{ city?: string; show?: string }> }) {
   const session = await getSession();
   if (!session) redirect(routes.admin.login());
+  const sp = await searchParams;
+  const citySlug = typeof sp.city === 'string' && /^[a-z0-9-]{1,64}$/.test(sp.city) ? sp.city : undefined;
+  const show = sp.show === 'failed' ? 'gate_failed' : sp.show === 'all' ? undefined : 'editor_review';
+  const queueHref = (o: { city?: string; show?: string }) => {
+    const p = new URLSearchParams();
+    if (o.city) p.set('city', o.city);
+    if (o.show && o.show !== 'review') p.set('show', o.show);
+    const s = p.toString();
+    return `${routes.admin.queue()}${s ? `?${s}` : ''}`;
+  };
+  const showKey = sp.show === 'failed' ? 'failed' : sp.show === 'all' ? 'all' : 'review';
 
-  const [awaitingReview, lapsed, unillustrated, reports, drafts] = await Promise.all([
+  const [awaitingReview, lapsed, unillustrated, reports, drafts, progress, draftCities] = await Promise.all([
     db
       .select({
         id: entities.id,
@@ -90,7 +101,9 @@ export default async function QueuePage() {
       .limit(50),
 
     // Pipeline drafts (roadmap Phase 3): nothing generated is live until approved here.
-    versionsForReview(20),
+    versionsForReview(20, { citySlug, status: show }),
+    reviewProgress(),
+    reviewCities(),
   ]);
 
   return (
@@ -101,12 +114,35 @@ export default async function QueuePage() {
       />
 
       <section className="mb-8" aria-labelledby="drafts">
-        <h2 id="drafts" className="mb-3 text-[16px] font-semibold">
+        <h2 id="drafts" className="mb-1 text-[16px] font-semibold">
           Generated drafts
           <span className="ml-2 text-[13px] font-normal text-ink-soft">
-            {drafts.length} waiting · approve publishes the draft, reject keeps the live copy
+            oldest first · approve publishes the draft (a new place waits for its city), reject keeps the live copy
           </span>
         </h2>
+        <p className="mb-3 text-[13px] text-ink-soft">
+          <strong className="text-ink">Reviewed {Math.min(progress.reviewed, progress.of)} of the first {progress.of}</strong>
+          {' '}({progress.approved} approved, {progress.rejected} rejected) · {progress.waiting} ready for review · {progress.failed} failed a gate
+        </p>
+        <nav aria-label="Filter drafts" className="mb-3 flex flex-wrap gap-1.5 text-[13px]">
+          {(['review', 'failed', 'all'] as const).map((k) => (
+            <Link key={k} href={queueHref({ city: citySlug, show: k })}
+              className={`rounded-full border px-2.5 py-0.5 ${showKey === k ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
+              {k === 'review' ? 'Ready for review' : k === 'failed' ? 'Failed a gate' : 'Both'}
+            </Link>
+          ))}
+          <span className="mx-1 self-center text-ink-soft">·</span>
+          <Link href={queueHref({ show: showKey })}
+            className={`rounded-full border px-2.5 py-0.5 ${!citySlug ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
+            All cities
+          </Link>
+          {draftCities.map((c) => (
+            <Link key={c.slug} href={queueHref({ city: c.slug, show: showKey })}
+              className={`rounded-full border px-2.5 py-0.5 ${citySlug === c.slug ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
+              {c.name} {c.n}
+            </Link>
+          ))}
+        </nav>
         {drafts.length === 0 ? (
           <p className="rounded-xl border border-[#E3E0DA] bg-white px-4 py-8 text-center text-[14px] text-ink-soft">
             No generated drafts are waiting.

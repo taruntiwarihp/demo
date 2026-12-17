@@ -9,7 +9,7 @@
  *  4. Coordinates must agree with the entity's and sit inside the city.
  *  5. Confidence is computed from tiers and independent publishers.
  */
-import { computeConfidence, type Confidence } from './confidence.ts';
+import { computeConfidence, type Confidence, type ConfidencePolicy } from './confidence.ts';
 import { haversineKm, hashOf, numbersIn, quoteFound, sameClaim, timesIn } from './text.ts';
 
 export const CHIP_TYPES = [
@@ -33,6 +33,8 @@ export interface CandidateIn {
   publisher: string;
   sourceTitle: string;
   docText: string;
+  /** From research-only text (Wikipedia, Wikivoyage). */
+  research?: boolean;
 }
 
 export interface LiveFactIn { id: number; key: string; value: string }
@@ -57,6 +59,7 @@ export interface VerifyInput {
   city: { lat: number | null; lon: number | null; radiusKm: number };
   candidates: CandidateIn[];
   liveFacts: LiveFactIn[];
+  policy?: ConfidencePolicy;
 }
 
 function parseLatLon(v: string): { lat: number; lon: number } | null {
@@ -138,8 +141,8 @@ export function verifyCandidates(input: VerifyInput): { candidates: CandidateOut
       continue;
     }
 
-    const evidence = group.map((c) => ({ tier: c.tier, publisher: c.publisher }));
-    const { confidence, corroboration } = computeConfidence(evidence);
+    const evidence = group.map((c) => ({ tier: c.tier, publisher: c.publisher, research: c.research }));
+    const { confidence, corroboration } = computeConfidence(evidence, input.policy);
     for (const c of group) {
       const o = out.get(c.id)!;
       o.confidence = confidence;

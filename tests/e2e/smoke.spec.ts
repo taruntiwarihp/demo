@@ -311,7 +311,7 @@ test('unknown world places and reserved slugs 404', async ({ page }) => {
 });
 
 test('the pipeline admin page and its review queue require a login', async ({ page, request }) => {
-  for (const path of ['/admin/pipeline', '/admin/queue']) {
+  for (const path of ['/admin/pipeline', '/admin/queue', '/admin/cities']) {
     await page.goto(path);
     await expect(page, path).toHaveURL(/\/admin\/login$/);
     await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
@@ -321,4 +321,17 @@ test('the pipeline admin page and its review queue require a login', async ({ pa
   const res = await request.get('/admin/pipeline', { maxRedirects: 0 });
   expect([303, 307, 308]).toContain(res.status());
   expect(await res.text()).not.toContain('CLI calls this month');
+});
+
+test('wave 0 drafts stay out of the public site', async ({ request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'request-only; once per run');
+  // A target city that is not live yet: a noindex place card, never in the sitemap.
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(sitemap).not.toContain('/india/uttar-pradesh/agra');
+  const agra = await request.get('/india/uttar-pradesh/agra');
+  expect(agra.status()).toBe(200);
+  expect(await agra.text()).toMatch(/<meta name="robots" content="noindex/);
+  // A discovered (draft) place has no public page.
+  const draft = await request.get('/india/uttar-pradesh/agra/places/taj-mahal');
+  expect(draft.status()).toBe(404);
 });

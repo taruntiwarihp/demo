@@ -638,7 +638,8 @@ export async function getAllPublishedPaths() {
       .from(entities)
       .innerJoin(cities, eq(cities.id, entities.cityId))
       .innerJoin(states, eq(states.id, cities.stateId))
-      .where(eq(entities.state, 'published')),
+      // A place is only listed under a live city (wave 0: approved places wait for their city).
+      .where(and(eq(entities.state, 'published'), eq(cities.state, 'published'))),
     db.select({ slug: themes.slug }).from(themes).where(eq(themes.published, true)),
     db.select({ slug: states.slug }).from(states).where(eq(states.state, 'published')),
   ]);

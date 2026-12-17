@@ -5,6 +5,12 @@
  *   medium = one source at tier 3–4
  *   low    = everything else — never renders publicly, never reaches the writer
  *
+ * Research policy (owner, 2026-12-17; on when PIPELINE_RESEARCH_FACTS=1):
+ * official sites mostly block us, so a claim quoted verbatim from Wikipedia
+ * or Wikivoyage and written up in our own words may stand at **medium** —
+ * never high, so it never carries a price or opening hours (G2 wants high
+ * for those) and never counts towards "two independent sources".
+ *
  * "Independent" means different publishers: two pages of one tourism board
  * are one voice.
  */
@@ -29,9 +35,20 @@ export interface Evidence {
   tier: number;
   /** Publisher or host; evidence from one publisher counts once. */
   publisher: string;
+  /** Research-only text (Wikipedia, Wikivoyage). */
+  research?: boolean;
 }
 
-export function computeConfidence(evidence: Evidence[]): { confidence: Confidence; corroboration: number } {
+export interface ConfidencePolicy {
+  /** Research claims may stand at medium (owner policy, PIPELINE_RESEARCH_FACTS=1). */
+  researchCounts?: boolean;
+}
+
+export function researchPolicyFromEnv(env: Record<string, string | undefined> = process.env): ConfidencePolicy {
+  return { researchCounts: env.PIPELINE_RESEARCH_FACTS === '1' };
+}
+
+export function computeConfidence(evidence: Evidence[], policy: ConfidencePolicy = {}): { confidence: Confidence; corroboration: number } {
   const best = new Map<string, number>();
   for (const e of evidence) {
     const p = e.publisher.trim().toLowerCase();
@@ -42,6 +59,7 @@ export function computeConfidence(evidence: Evidence[]): { confidence: Confidenc
   if (tiers.some((t) => t <= 2)) return { confidence: 'high', corroboration };
   if (tiers.filter((t) => t <= 4).length >= 2) return { confidence: 'high', corroboration };
   if (tiers.some((t) => t >= 3 && t <= 4)) return { confidence: 'medium', corroboration };
+  if (policy.researchCounts && evidence.some((e) => e.research)) return { confidence: 'medium', corroboration };
   return { confidence: 'low', corroboration };
 }
 
