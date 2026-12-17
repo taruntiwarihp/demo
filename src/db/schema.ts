@@ -1,6 +1,6 @@
 import {
   pgTable, pgEnum, serial, integer, text, varchar, boolean, timestamp,
-  doublePrecision, jsonb, index, uniqueIndex, primaryKey, smallint,
+  doublePrecision, jsonb, index, uniqueIndex, primaryKey, smallint, bigint,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -30,6 +30,7 @@ export const confidence = pgEnum('confidence', ['high', 'medium', 'low']);
 export const sourceType = pgEnum('source_type', [
   'government', 'tourism_board', 'unesco', 'asi', 'wikidata', 'wikimedia',
   'openstreetmap', 'openverse', 'press', 'official_site', 'first_hand', 'other',
+  'geonames',
 ]);
 
 export const imageProvider = pgEnum('image_provider', [
@@ -42,7 +43,13 @@ export const userRole = pgEnum('user_role', ['researcher', 'writer', 'editor', '
 
 export const relationKind = pgEnum('relation_kind', ['nearby', 'related', 'pairs_with']);
 
-/* ───────────────────────── geography ───────────────────────── */
+/* ───────────────────────── geography ─────────────────────────
+   Countries, regions (the `states` table: an Indian state, a Thai province, a
+   German Land) and cities. Rows with FactTrail content are `published`; every
+   other row comes from the GeoNames world gazetteer (scripts/import-geo.ts) and
+   is a stub: searchable, rendered from its gazetteer columns only, never
+   indexed and never in the sitemap. The gazetteer columns are written by the
+   import alone; slugs, names and copy are never touched by it. */
 
 export const countries = pgTable('countries', {
   id: serial('id').primaryKey(),
@@ -51,6 +58,20 @@ export const countries = pgTable('countries', {
   blurb: text('blurb'),
   heroImageId: integer('hero_image_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  // ── GeoNames countryInfo.txt (CC BY 4.0) ──
+  iso2: varchar('iso2', { length: 2 }).unique(),
+  iso3: varchar('iso3', { length: 3 }),
+  geonamesId: integer('geonames_id').unique(),
+  capital: varchar('capital', { length: 128 }),
+  currencyCode: varchar('currency_code', { length: 3 }),
+  currencyName: varchar('currency_name', { length: 64 }),
+  /** GeoNames language tags as published, e.g. "th,en". */
+  languages: varchar('languages', { length: 200 }),
+  population: bigint('population', { mode: 'number' }),
+  areaKm2: doublePrecision('area_km2'),
+  /** Two-letter continent code: AF AN AS EU NA OC SA. */
+  continent: varchar('continent', { length: 2 }),
+  callingCode: varchar('calling_code', { length: 32 }),
 });
 
 export const states = pgTable('states', {
@@ -66,6 +87,11 @@ export const states = pgTable('states', {
   state: editorialState('state').notNull().default('draft'),
   sortWeight: integer('sort_weight').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  // ── GeoNames admin1CodesASCII.txt ──
+  geonamesId: integer('geonames_id').unique(),
+  /** "IN.24" for Rajasthan. "SG._" marks the one region the import makes for a
+   *  country's cities that GeoNames gives no first-level division. */
+  adminCode: varchar('admin_code', { length: 24 }).unique(),
 }, (t) => [uniqueIndex('states_country_slug_uq').on(t.countryId, t.slug)]);
 
 export const cities = pgTable('cities', {
@@ -89,9 +115,20 @@ export const cities = pgTable('cities', {
   sortWeight: integer('sort_weight').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  // ── GeoNames cities15000 (CC BY 4.0) ──
+  geonamesId: integer('geonames_id').unique(),
+  asciiName: varchar('ascii_name', { length: 128 }),
+  population: integer('population'),
+  /** IANA zone, e.g. "Asia/Bangkok". */
+  timezone: varchar('timezone', { length: 48 }),
+  /** GeoNames feature code: PPLC = national capital, PPLA = regional seat. */
+  featureCode: varchar('feature_code', { length: 10 }),
+  /** Roadmap §13: 1 = capital or covered, 2 = notable, 3 = every other city. */
+  tier: smallint('tier'),
 }, (t) => [
   uniqueIndex('cities_state_slug_uq').on(t.stateId, t.slug),
   index('cities_state_idx').on(t.state),
+  index('cities_tier_idx').on(t.tier),
 ]);
 
 /* ───────────────────────── entities ─────────────────────────
@@ -323,6 +360,30 @@ export const searchLog = pgTable('search_log', {
 }, (t) => [
   index('search_log_norm_idx').on(t.qNorm),
   index('search_log_created_idx').on(t.createdAt),
+]);
+
+/** World gazetteer search keys (roadmap §14, stage 1). One row per spelling a
+ *  reader may type: the GeoNames name, its ASCII form, Latin-script alternate
+ *  names ("Bombay", "Muenchen") and airport codes ("BKK"). `name_norm` is
+ *  lib/format normaliseQuery() output, so accents are already folded and an
+ *  equality lookup is enough. Rebuilt in full by scripts/import-geo.ts. */
+export const geoNames = pgTable('geo_names', {
+  id: serial('id').primaryKey(),
+  /** 'country' | 'region' | 'city' — which table `place_id` points into. */
+  placeType: varchar('place_type', { length: 8 }).notNull(),
+  placeId: integer('place_id').notNull(),
+  nameNorm: varchar('name_norm', { length: 200 }).notNull(),
+  /** 0 = official name, 1 = alternate name, 2 = code (IATA). Lower wins. */
+  nameKind: smallint('name_kind').notNull(),
+  /** Population weighted by the owner's country order; higher wins a tie. */
+  score: bigint('score', { mode: 'number' }).notNull().default(0),
+}, (t) => [
+  // varchar_pattern_ops serves both `=` and the `LIKE 'pre%'` of autocomplete.
+  index('geo_names_norm_idx').on(t.nameNorm.op('varchar_pattern_ops')),
+  index('geo_names_trgm_idx')
+    .using('gin', t.nameNorm.op('gin_trgm_ops'))
+    .where(sql`name_kind = 0`),
+  index('geo_names_place_idx').on(t.placeType, t.placeId),
 ]);
 
 /* ───────────────────────── source registry ─────────────────────────
