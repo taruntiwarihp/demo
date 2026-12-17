@@ -12,6 +12,7 @@ import { verifyCandidates } from '@/pipeline/verify';
 import { planRequests, idempotencyKey } from '@/pipeline/jobs';
 import { robotsAllows, wikidataMatches, htmlToText } from '@/pipeline/collect';
 import { overlap, sameClaim, wordDiff, hashOf, timesIn } from '@/pipeline/text';
+import { extractJson, parseReply, JudgeReply } from '@/pipeline/schemas';
 import type { DraftCopy, GateContext } from '@/pipeline/types';
 
 /* A page that passes every code gate; each test plants one problem in it. */
@@ -293,6 +294,23 @@ describe('jobs: idempotency keys and the per-run cap', () => {
     const p = planRequests([{ id: 1, stage: 'write' as const }, { id: 2, stage: 'rewrite' as const }], { maxCalls: 9, callsUsed: 0, pending: 0 }, 2);
     expect(p.requests).toHaveLength(2);
     expect(p.requests.every((r) => r.purpose === 'write')).toBe(true);
+  });
+});
+
+describe('reply parsing', () => {
+  it('closes a missing final brace (seen in the first real judge reply), and the schema still checks it', () => {
+    const text = '{"entities":[{"entity_id":18,"usefulness":4,"editorial":4,"contradictions":[],"notes":["a","b"]}]';
+    const r = parseReply(JudgeReply, text);
+    expect(r.entities[0]!.entity_id).toBe(18);
+  });
+  it('still refuses a reply cut off inside a string or mid-value', () => {
+    expect(() => extractJson('{"entities":[{"notes":["cut off her')).toThrow(/unterminated/);
+    expect(() => extractJson('{"entities":[{"usefulness":')).toThrow(/unterminated/);
+    expect(() => extractJson('no json here')).toThrow(/no JSON/);
+  });
+  it('reads fenced and embedded JSON', () => {
+    expect(extractJson('Here:\n```json\n{"a":[1,{"b":"}"}]}\n```')).toEqual({ a: [1, { b: '}' }] });
+    expect(extractJson('text {"a":1} more')).toEqual({ a: 1 });
   });
 });
 

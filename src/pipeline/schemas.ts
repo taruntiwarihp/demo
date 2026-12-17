@@ -62,11 +62,11 @@ export function extractJson(text: string): unknown {
   const body = fenced ? fenced[1]! : text;
   const start = body.indexOf('{');
   if (start < 0) throw new Error('no JSON object in the reply');
-  let depth = 0;
+  const open: string[] = [];
   let inStr = false;
   let esc = false;
   for (let i = start; i < body.length; i++) {
-    const ch = body[i];
+    const ch = body[i]!;
     if (inStr) {
       if (esc) esc = false;
       else if (ch === '\\') esc = true;
@@ -74,8 +74,23 @@ export function extractJson(text: string): unknown {
       continue;
     }
     if (ch === '"') inStr = true;
-    else if (ch === '{') depth++;
-    else if (ch === '}' && --depth === 0) return JSON.parse(body.slice(start, i + 1));
+    else if (ch === '{' || ch === '[') open.push(ch);
+    else if (ch === '}' || ch === ']') {
+      open.pop();
+      if (open.length === 0) return JSON.parse(body.slice(start, i + 1));
+    }
+  }
+  // Seen in the first real run: the model left off the last closing brace.
+  // Close what is still open, but only when the text stops cleanly after a
+  // complete value; the zod schema still checks every field afterwards.
+  const tail = body.slice(start).trimEnd();
+  if (!inStr && open.length > 0 && open.length <= 3 && /[}\]"\d]$|true$|false$|null$/.test(tail)) {
+    const closers = open.reverse().map((c) => (c === '{' ? '}' : ']')).join('');
+    try {
+      return JSON.parse(tail + closers);
+    } catch {
+      /* fall through to the error below */
+    }
   }
   throw new Error('unterminated JSON object in the reply');
 }
