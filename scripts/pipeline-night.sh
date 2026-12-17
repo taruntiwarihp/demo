@@ -63,7 +63,7 @@ PIPELINE_WORK_DIR=$WORK python3 scripts/pipeline_host.py usage >>"$LOG" 2>&1 || 
 
 # ── the app's environment, pointed at $DB ───────────────────────────────────
 ENVF=$(mktemp)
-trap 'rm -f "$ENVF"' EXIT
+trap 'rm -f "$ENVF" "$ENVF.calls"' EXIT
 docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.server.yml config --format json \
   | python3 -c '
 import json, sys
@@ -103,7 +103,8 @@ for _ in $(seq 1 25); do
     break
   fi
   left=$((MAX_CALLS - used))
-  n=$(scripts/pipeline-call.sh "$WORK" "$left" 2>>"$LOG" | tail -1); rc=${PIPESTATUS[0]}
+  scripts/pipeline-call.sh "$WORK" "$left" >"$ENVF.calls" 2>>"$LOG"; rc=$?
+  n=$(tail -1 "$ENVF.calls")
   used=$((used + ${n:-0}))
   log "sent $n call(s) (run total $used of $MAX_CALLS), exit $rc"
   case $rc in
