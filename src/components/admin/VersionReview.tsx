@@ -103,6 +103,25 @@ export function VersionReview({ v }: { v: ReviewVersion }) {
 
 function Diff({ label, before, after }: { label: string; before: string; after: string }) {
   const parts = wordDiff(before, after);
+  const kept = parts.filter((p) => p.op === 'same').reduce((n, p) => n + p.text.length, 0);
+  // A full rewrite reads better side by side than as a word-by-word strike-through.
+  if (kept < 0.4 * Math.max(before.length, after.length)) {
+    return (
+      <section>
+        <h4 className="text-[12px] font-semibold uppercase tracking-wider text-muted">{label} (rewritten)</h4>
+        <div className="mt-1 grid gap-3 md:grid-cols-2">
+          <div className="rounded-lg bg-[#FDF2F2] p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7F1D1D]">Live now</p>
+            <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed">{before || '—'}</p>
+          </div>
+          <div className="rounded-lg bg-[#EFF8F2] p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#14532D]">This draft</p>
+            <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed">{after || '—'}</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section>
       <h4 className="text-[12px] font-semibold uppercase tracking-wider text-muted">{label}</h4>
