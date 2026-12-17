@@ -309,3 +309,16 @@ test('unknown world places and reserved slugs 404', async ({ page }) => {
     expect(res?.status(), path).toBe(404);
   }
 });
+
+test('the pipeline admin page and its review queue require a login', async ({ page, request }) => {
+  for (const path of ['/admin/pipeline', '/admin/queue']) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL(/\/admin\/login$/);
+    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
+    await expect(page.getByText('Content pipeline')).toHaveCount(0);
+  }
+  // Nothing pipeline-related leaks into a response without a session either.
+  const res = await request.get('/admin/pipeline', { maxRedirects: 0 });
+  expect([303, 307, 308]).toContain(res.status());
+  expect(await res.text()).not.toContain('CLI calls this month');
+});

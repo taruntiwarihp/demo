@@ -1,0 +1,9 @@
+# FactTrail night content pipeline — NOT installed. The owner adds this line
+# with `crontab -e` after reading docs/PIPELINE.md.
+#
+# 22:00 UTC = 03:30 IST: after the EvenStocks backup (18:30 UTC), the FactTrail
+# backup (20:30 UTC) and the monthly restore drill (21:00 UTC on the 1st), and
+# well before Indian market hours (03:45 UTC). One run a night, never a short
+# timer: each model call costs ~30k tokens of CLI overhead before any work.
+# Remove the line (or `touch PIPELINE_STOP` in the repo) to stop it.
+0 22 * * * /home/Tarun/dev/wandergrid/scripts/pipeline-night.sh >> /home/Tarun/dev/wandergrid/logs/pipeline_cron.log 2>&1

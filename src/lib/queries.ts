@@ -374,10 +374,18 @@ export async function getFactsFor(entityIds: number[]): Promise<Map<number, Fact
   const out = new Map<number, FactRef[]>();
   if (entityIds.length === 0) return out;
 
+  // Named columns, not select(): the build pre-renders against the live
+  // database, so a public read that names a column the live schema does not
+  // have yet (a pending migration) breaks the build.
   const rows = await db
-    .select()
+    .select({
+      id: facts.id, entityId: facts.entityId, type: facts.type, key: facts.key, value: facts.value,
+      numericValue: facts.numericValue, ttlDays: facts.ttlDays, expiresAt: facts.expiresAt,
+      verifiedAt: facts.verifiedAt, confidence: facts.confidence,
+    })
     .from(facts)
-    .where(and(inArray(facts.entityId, entityIds), gt(facts.expiresAt, sql`NOW()`)))
+    // Rule 2, plus roadmap §9.2: a low-confidence claim never renders.
+    .where(and(inArray(facts.entityId, entityIds), gt(facts.expiresAt, sql`NOW()`), ne(facts.confidence, 'low')))
     .orderBy(asc(facts.sortWeight), asc(facts.id));
 
   for (const f of rows) {
@@ -458,7 +466,14 @@ export async function getEntity(stateSlug: string, citySlug: string, category: C
     db.select().from(contentBlocks).where(eq(contentBlocks.entityId, id)).orderBy(asc(contentBlocks.sortWeight)),
     db.select().from(faqs).where(eq(faqs.entityId, id)).orderBy(asc(faqs.sortWeight)),
     db
-      .select({ s: sources, w: entitySources.sortWeight })
+      // Named columns for the same reason as getFactsFor.
+      .select({
+        s: {
+          id: sources.id, title: sources.title, url: sources.url, publisher: sources.publisher, type: sources.type,
+          license: sources.license, fetchedAt: sources.fetchedAt, lastVerifiedAt: sources.lastVerifiedAt,
+        },
+        w: entitySources.sortWeight,
+      })
       .from(entitySources)
       .innerJoin(sources, eq(sources.id, entitySources.sourceId))
       .where(eq(entitySources.entityId, id))
@@ -557,7 +572,7 @@ export async function countVerifiedFacts(): Promise<number> {
     .select({ n: sql<number>`COUNT(*)::int` })
     .from(facts)
     .innerJoin(entities, eq(entities.id, facts.entityId))
-    .where(and(gt(facts.expiresAt, sql`NOW()`), eq(entities.state, 'published')));
+    .where(and(gt(facts.expiresAt, sql`NOW()`), ne(facts.confidence, 'low'), eq(entities.state, 'published')));
   return row?.n ?? 0;
 }
 
@@ -587,7 +602,7 @@ export async function getRecentlyVerified(limit = 5) {
     .innerJoin(entities, eq(entities.id, facts.entityId))
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
-    .where(eq(entities.state, 'published'))
+    .where(and(eq(entities.state, 'published'), ne(facts.confidence, 'low')))
     .orderBy(desc(facts.verifiedAt))
     .limit(limit);
 

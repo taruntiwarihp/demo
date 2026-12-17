@@ -199,6 +199,9 @@ export const facts = pgTable('facts', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   editorialNote: text('editorial_note'),
   sortWeight: integer('sort_weight').notNull().default(0),
+  /** Independent sources agreeing (roadmap §9.2). Set by the pipeline when it
+   *  promotes a claim; null on hand-entered facts. */
+  corroborationCount: integer('corroboration_count'),
 }, (t) => [
   uniqueIndex('facts_entity_key_uq').on(t.entityId, t.key),
   index('facts_expiry_idx').on(t.expiresAt),
@@ -216,6 +219,12 @@ export const sources = pgTable('sources', {
   lastVerifiedAt: timestamp('last_verified_at', { withTimezone: true }),
   contentHash: varchar('content_hash', { length: 64 }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Roadmap §9.1: 1 government/official authority … 6 other secondary.
+   *  Backfilled from `type` by the migration; drives fact confidence. */
+  tier: smallint('tier').notNull().default(6),
+  /** ok | changed | gone — set by the re-check job. */
+  status: varchar('status', { length: 12 }).notNull().default('ok'),
+  lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
 }, (t) => [index('sources_url_idx').on(t.url)]);
 
 /** Claim-level citation. claimScope records what the source supports, so an
@@ -224,6 +233,9 @@ export const factSources = pgTable('fact_sources', {
   factId: integer('fact_id').notNull().references(() => facts.id, { onDelete: 'cascade' }),
   sourceId: integer('source_id').notNull().references(() => sources.id, { onDelete: 'cascade' }),
   claimScope: text('claim_scope'),
+  /** The exact supporting text, as retrieved. */
+  quote: text('quote'),
+  retrievedAt: timestamp('retrieved_at', { withTimezone: true }),
 }, (t) => [primaryKey({ columns: [t.factId, t.sourceId] })]);
 
 export const entitySources = pgTable('entity_sources', {
@@ -454,6 +466,10 @@ export const errorReports = pgTable('error_reports', {
   index('error_reports_status_idx').on(t.status, t.createdAt),
   index('error_reports_ip_idx').on(t.ipHash, t.createdAt),
 ]);
+
+/* ───────────────────────── content pipeline ───────────────────────── */
+
+export * from './schema-pipeline';
 
 /* ───────────────────────── relations ───────────────────────── */
 

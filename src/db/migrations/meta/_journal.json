@@ -22,6 +22,13 @@
       "when": 1797498473974,
       "tag": "0002_world_gazetteer",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797531061192,
+      "tag": "0003_content_pipeline",
+      "breakpoints": true
     }
   ]
 }

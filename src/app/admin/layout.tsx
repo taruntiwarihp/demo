@@ -43,6 +43,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <nav className="hidden items-center gap-1 md:flex" aria-label="CMS sections">
             <NavLink href={routes.admin.root()}>Dashboard</NavLink>
             <NavLink href={routes.admin.queue()}>Queue</NavLink>
+            <NavLink href={routes.admin.pipeline()}>Pipeline</NavLink>
             <NavLink href={routes.admin.entities()}>Entries</NavLink>
             <NavLink href={routes.admin.media()}>Media</NavLink>
             <NavLink href={routes.admin.sources()}>Sources</NavLink>
@@ -77,6 +78,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <nav className="flex gap-1 overflow-x-auto border-t border-[#E3E0DA] px-5 py-2 md:hidden" aria-label="CMS sections">
           <NavLink href={routes.admin.root()}>Dashboard</NavLink>
           <NavLink href={routes.admin.queue()}>Queue</NavLink>
+          <NavLink href={routes.admin.pipeline()}>Pipeline</NavLink>
           <NavLink href={routes.admin.entities()}>Entries</NavLink>
           <NavLink href={routes.admin.media()}>Media</NavLink>
           <NavLink href={routes.admin.sources()}>Sources</NavLink>

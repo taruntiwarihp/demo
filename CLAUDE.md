@@ -210,6 +210,16 @@ take its CPU, memory or AI quota.
   `/api/client-error`: `docker logs wandergrid-app 2>&1 | grep '\[client-error\]'`.
 - **AI jobs** (from Phase 3) never use the EvenStocks Claude subscription
   without the owner's decision (roadmap §23), and never run on a short timer.
+  The owner chose the Claude CLI with Sonnet (2026-12-16). The content
+  pipeline is `scripts/pipeline-night.sh` (one run a night, line in
+  `scripts/pipeline.cron`, installed by the owner): runner in the app image,
+  `claude -p` on the host via `scripts/pipeline-call.sh`, every call logged
+  in `llm_calls` + `logs/pipeline-cli.jsonl`, kill switch `PIPELINE_STOP`.
+  **It never publishes**: drafts wait in /admin/queue for an editor. Prompts
+  live in `src/pipeline/prompts/`, rules in `docs/STYLE.md` / `docs/RUBRIC.md`.
+  Full notes: `docs/PIPELINE.md`. Pipeline code under `src/pipeline/` is
+  imported with explicit `.ts` extensions (it also runs under
+  `node --experimental-strip-types`), so use `import type` for types there.
 
 ## World gazetteer (roadmap Phase 2)
 
@@ -243,7 +253,13 @@ Known gaps, stated plainly:
   60–100 food entries.
 - **Privacy / Terms / Contact / Disclosure pages do not exist** — the footer
   links were removed (they 404ed); they return with the owner's contact details.
-- **`fact_sources` is empty** — facts reach their sources another way; check
-  before building the Phase 3 corroboration logic on that table.
+- **`fact_sources` is empty** for hand-entered facts — they reach their
+  sources through `entity_sources`. The pipeline fills it (with the quote)
+  only for facts it promotes on approval; computed confidence applies to
+  those, and hand-entered facts keep the confidence an editor set.
+- **Several seed Wikidata ids are wrong** (Amer Fort's points at a Russian
+  village, Humayun's Tomb's at mainland South-East Asia). The collector
+  refuses an id whose coordinates are over 3 km from ours and searches by
+  name instead; /admin/pipeline shows the id it used.
 - **No Pexels/Unsplash keys.** Wikimedia covers monuments well and food poorly;
   those adapters are written and waiting on credentials.

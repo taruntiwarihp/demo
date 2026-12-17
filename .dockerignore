@@ -6,7 +6,10 @@
 node_modules
 tests
 logs
-docs
+# docs stay out, except the two files the pipeline prompts include
+docs/*
+!docs/STYLE.md
+!docs/RUBRIC.md
 pgdata
 .env
 .env.*
