@@ -41,6 +41,18 @@ export function slugify(input: string): string {
     .slice(0, 80);
 }
 
+/** Letters that NFKD does not decompose, so the accent strip would delete them
+ *  outright: "Đà Nẵng" must become "da nang", not "a nang". Lower case only. */
+const FOLD: Record<string, string> = {
+  'ß': 'ss', 'đ': 'd', 'ð': 'd', 'ø': 'o', 'ł': 'l', 'æ': 'ae', 'œ': 'oe',
+  'þ': 'th', 'ı': 'i', 'ħ': 'h', 'ŧ': 't', 'ŋ': 'ng',
+};
+const FOLD_RE = new RegExp(`[${Object.keys(FOLD).join('')}]`, 'g');
+
+function foldLetters(s: string): string {
+  return s.replace(FOLD_RE, (c) => FOLD[c] ?? c);
+}
+
 /**
  * Query normalisation. Used by the gazetteer, the query_route lookup and the
  * search log alike — if these ever diverge, a route stops matching its own
@@ -48,8 +60,7 @@ export function slugify(input: string): string {
  * The rupee sign survives because "under ₹200" is a meaningful token.
  */
 export function normaliseQuery(input: string): string {
-  return input
-    .toLowerCase()
+  return foldLetters(input.toLowerCase())
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9₹ ]/g, ' ')

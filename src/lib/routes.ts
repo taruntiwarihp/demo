@@ -4,7 +4,34 @@
  * The shape is fixed by the SEO plan: /india/{state}/{city}/{category}/{slug}.
  * Hand-assembling a path anywhere else is how a second URL for the same page
  * appears, which is the one thing the query_route table exists to prevent.
+ *
+ * The world gazetteer (2.0 roadmap Phase 2) uses the same shape for every
+ * country: /{country}/{region}/{city}. India is simply the country whose slug
+ * is "india", so routes.place('india', s, c) === routes.city(s, c).
  */
+
+/**
+ * First path segments the app owns. A country slug equal to one of these would
+ * be shadowed by the app route (or would shadow a future one), so the importer
+ * refuses them and every [country] page 404s on them. Add a new top-level route
+ * here in the same commit that creates it.
+ */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
+  // routes that exist today
+  'about', 'admin', 'api', 'attributions', 'design', 'india', 'saved', 'search',
+  'themes', 'world', 'city',
+  // files and framework paths
+  '_next', 'vendor', 'media', 'fonts', 'icons', 'images', 'static', 'public',
+  'sitemap', 'sitemap.xml', 'robots.txt', 'favicon.ico', 'manifest', 'llms.txt',
+  // promised by the roadmap or the footer (§11, Phase 5-6)
+  'ask', 'compare', 'plan', 'cars', 'privacy', 'disclosure', 'terms', 'contact',
+  'login', 'logout', 'account', 'collections', 'explore', 'map', 'blog', 'news',
+  'help', 'feed', 'rss', 'mcp', 'auth', 'en', 'hi',
+]);
+
+export function isReservedSlug(slug: string): boolean {
+  return RESERVED_SLUGS.has(slug.toLowerCase());
+}
 
 export const CATEGORIES = ['places', 'food', 'culture', 'experiences'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -56,6 +83,13 @@ export const routes = {
     `/india/${state}/${city}/${category}`,
   entity: (state: string, city: string, category: Category, slug: string) =>
     `/india/${state}/${city}/${category}/${slug}`,
+  world: () => '/world',
+  /** Any country. India's is the existing /india. */
+  country: (country: string) => `/${country}`,
+  /** A first-level division: an Indian state, a Thai province. */
+  region: (country: string, region: string) => `/${country}/${region}`,
+  /** A city of any country, covered or not. */
+  place: (country: string, region: string, city: string) => `/${country}/${region}/${city}`,
   themes: () => '/themes',
   theme: (slug: string) => `/themes/${slug}`,
   search: (q: string) => `/search?q=${encodeURIComponent(q)}`,
