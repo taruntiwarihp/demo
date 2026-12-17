@@ -376,7 +376,8 @@ export async function getFactsFor(entityIds: number[]): Promise<Map<number, Fact
   const rows = await db
     .select()
     .from(facts)
-    .where(and(inArray(facts.entityId, entityIds), gt(facts.expiresAt, sql`NOW()`)))
+    // Rule 2, plus roadmap §9.2: a low-confidence claim never renders.
+    .where(and(inArray(facts.entityId, entityIds), gt(facts.expiresAt, sql`NOW()`), ne(facts.confidence, 'low')))
     .orderBy(asc(facts.sortWeight), asc(facts.id));
 
   for (const f of rows) {
@@ -556,7 +557,7 @@ export async function countVerifiedFacts(): Promise<number> {
     .select({ n: sql<number>`COUNT(*)::int` })
     .from(facts)
     .innerJoin(entities, eq(entities.id, facts.entityId))
-    .where(and(gt(facts.expiresAt, sql`NOW()`), eq(entities.state, 'published')));
+    .where(and(gt(facts.expiresAt, sql`NOW()`), ne(facts.confidence, 'low'), eq(entities.state, 'published')));
   return row?.n ?? 0;
 }
 
@@ -586,7 +587,7 @@ export async function getRecentlyVerified(limit = 5) {
     .innerJoin(entities, eq(entities.id, facts.entityId))
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
-    .where(eq(entities.state, 'published'))
+    .where(and(eq(entities.state, 'published'), ne(facts.confidence, 'low')))
     .orderBy(desc(facts.verifiedAt))
     .limit(limit);
 

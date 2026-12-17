@@ -65,6 +65,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # on the server, so it has to carry them.
 COPY --from=builder --chown=nextjs:nodejs /app/src/db/migrations ./src/db/migrations
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
+# The night content pipeline (scripts/pipeline-night.sh) runs from the image too:
+# its TypeScript sources and the style guide / rubric its prompts include.
+COPY --from=builder --chown=nextjs:nodejs /app/src/pipeline ./src/pipeline
+COPY --from=builder --chown=nextjs:nodejs /app/docs/STYLE.md /app/docs/RUBRIC.md ./docs/
 COPY --from=deps --chown=nextjs:nodejs /prod_modules ./node_modules_full
 
 # The optimiser writes .next/cache/images at runtime. On the server this path is
