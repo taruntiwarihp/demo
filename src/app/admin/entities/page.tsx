@@ -61,7 +61,9 @@ export default async function EntitiesPage({ searchParams }: Props) {
       .select({ slug: cities.slug, name: cities.name })
       .from(cities)
       // Cities with content only: the world gazetteer holds 34,000 more.
-      .where(sql`${cities.state} = 'published' OR EXISTS (SELECT 1 FROM ${entities} WHERE ${entities.cityId} = ${cities.id})`)
+      // Literal qualifiers: this single-table select would render the outer
+      // column as a bare "id" inside the subquery (CLAUDE.md hard rule 4).
+      .where(sql`cities.state = 'published' OR EXISTS (SELECT 1 FROM entities e WHERE e.city_id = cities.id)`)
       .orderBy(cities.name),
   ]);
 
