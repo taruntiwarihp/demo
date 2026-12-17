@@ -255,14 +255,15 @@ export async function runVerify(ctx: StageCtx, job: JobRow): Promise<void> {
        FROM fact_candidates fc
        JOIN raw_documents d ON d.id = fc.raw_document_id
        LEFT JOIN sources s ON s.id = d.source_id
-      WHERE fc.entity_id = $1 AND fc.status IN ('extracted', 'verified', 'held')`,
+      WHERE fc.entity_id = $1 AND fc.status IN ('extracted', 'verified', 'held')
+      ORDER BY fc.id`,
     [e.id],
   );
   const live = await liveFacts(q, e.id);
   // Conflicts are checked against every stored fact, expired ones included:
   // a source that disagrees with a lapsed price is exactly what an editor needs to see.
   const stored = await q<{ id: number; key: string; value: string }>(
-    'SELECT id, key, value FROM facts WHERE entity_id = $1', [e.id]);
+    'SELECT id, key, value FROM facts WHERE entity_id = $1 ORDER BY id', [e.id]);
   const result = verifyCandidates({
     entityId: e.id,
     entity: { lat: e.lat, lon: e.lon },
@@ -298,7 +299,10 @@ export async function runVerify(ctx: StageCtx, job: JobRow): Promise<void> {
     if (liveKeys.has(r.key) || NOT_FOR_PROSE.has(r.type)) continue;
     const cur = best.get(r.key);
     const rank = CONFIDENCE_RANK[c.confidence];
-    if (!cur || rank > cur.rank || (rank === cur.rank && r.tier < cur.tier)) best.set(r.key, { id: c.id, rank, tier: r.tier });
+    // Ties go to the lower id so a re-run builds the same writer input (and so the same job key).
+    if (!cur || rank > cur.rank || (rank === cur.rank && (r.tier < cur.tier || (r.tier === cur.tier && c.id < cur.id)))) {
+      best.set(r.key, { id: c.id, rank, tier: r.tier });
+    }
   }
   const factRefs = [...usableLive.map((f) => `f${f.id}`), ...[...best.values()].map((b) => `c${b.id}`)];
   const summary = {
