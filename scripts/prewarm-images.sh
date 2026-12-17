@@ -15,7 +15,7 @@ PAR="${PAR:-4}"
 
 pages=$(curl -fsS "$BASE/sitemap.xml" | grep -o '<loc>[^<]*' | sed 's|<loc>||; s|^https\?://[^/]*||')
 urls=$(for p in $pages; do
-  curl -fsS "$BASE$p" | grep -o '/_next/image?url=[^" ,]*' | sed 's/&amp;/\&/g'
+  curl -fsS "$BASE$p" | grep -o '/_next/image?url=[^" ,\\]*' | sed 's/&amp;/\&/g'
 done | sort -u)
 
 n=$(printf '%s\n' "$urls" | grep -c . || true)

@@ -104,6 +104,9 @@ test('save a place, see it on /saved, remove it', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Saved/ })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/saved');
   await expect(page.getByRole('link', { name: 'Amer Fort' })).toBeVisible();
+  // The thumbnail must really load (a disallowed quality value 400s).
+  const thumb = page.locator('main img').first();
+  await expect.poll(() => thumb.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole('button', { name: /Remove/ }).click();
   await expect(page.getByText('Nothing saved yet.')).toBeVisible();
 });

@@ -135,7 +135,7 @@ export default async function EntityPage({ params }: Props) {
                 href: routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug),
                 name: entity.name,
                 place: `${entity.cityName} · ${entity.typeLabel}`,
-                image: entity.hero ? `/_next/image?url=${encodeURIComponent(entity.hero.url)}&w=256&q=70` : undefined,
+                image: entity.hero ? `/_next/image?url=${encodeURIComponent(entity.hero.url)}&w=256&q=75` /* q must be in next.config images.qualities (default [75]) */ : undefined,
               }}
             />
           </div>
