@@ -17,7 +17,7 @@ export const STAGE_ORDER = ['collect', 'extract', 'verify', 'write', 'gate', 'ju
 
 export const GATE_LABELS: Record<string, string> = {
   G1: 'Grounding', G2: 'Source reliability', G3: 'Consistency', G4: 'Licensing',
-  G5: 'Uniqueness', G6: 'Completeness', G7: 'Technical', G8: 'Usefulness', G9: 'Editorial',
+  G5: 'Uniqueness', G6: 'Completeness', G7: 'Technical', G8: 'Usefulness', G9: 'Editorial', G10: 'Readability',
 };
 
 export async function pipelineOverview() {

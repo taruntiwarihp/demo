@@ -1,5 +1,5 @@
 /**
- * Publishing quality gates (roadmap §9.3). G1–G7 are code; G8/G9 come from
+ * Publishing quality gates (roadmap §9.3). G1–G7 and G10 (readability) are code; G8/G9 come from
  * the judge call and G3 takes the judge's contradiction list too.
  *
  * A failed critical gate blocks publishing whatever the scores say. Nothing
@@ -7,7 +7,7 @@
  * "editor queue".
  */
 import { CONFIDENCE_RANK, licenceAllowed } from './confidence.ts';
-import { haversineKm, normalise, numbersIn, overlap, timesIn, trigramSimilarity, wordCount } from './text.ts';
+import { haversineKm, normalise, numbersIn, overlap, paragraphsOf, sentencesOf, timesIn, trigramSimilarity, wordCount } from './text.ts';
 import type { DraftCopy, GateContext, GateResult, JudgeVerdict, PageFact } from './types.ts';
 
 export const MAX_REWRITES = 2;
@@ -265,6 +265,55 @@ export function gateG7(copy: DraftCopy, ctx: GateContext): { result: GateResult;
   };
 }
 
+/* ── G10 readability (critical, rewritable) ──────────────────────────────── */
+
+/** Owner rule 2026-12-17: short paragraphs, easy to read and to listen to — never a wall of text. */
+export const READ = {
+  paragraphWords: 50,
+  paragraphSentences: 3,
+  sentenceWords: 28,
+  blockWords: 130,
+  listItemWords: 20,
+  faqAnswerWords: 45,
+} as const;
+
+export function gateG10(copy: DraftCopy): GateResult {
+  const reasons: string[] = [];
+  const clip = (t: string) => `"${t.slice(0, 40)}${t.length > 40 ? '…' : ''}"`;
+  const longSentences = (text: string, where: string) => {
+    for (const s of sentencesOf(text)) {
+      const n = wordCount(s);
+      if (n > READ.sentenceWords) reasons.push(`${where}: a ${n}-word sentence ${clip(s)}; keep sentences under ${READ.sentenceWords} words`);
+    }
+  };
+  longSentences(copy.answer, 'answer');
+  for (const b of copy.blocks) {
+    const total = wordCount(b.bodyMd);
+    if (total > READ.blockWords) reasons.push(`block "${b.heading}" is ${total} words; the limit is ${READ.blockWords}`);
+    for (const para of paragraphsOf(b.bodyMd)) {
+      if (para.kind === 'list') {
+        for (const item of para.lines) {
+          const n = wordCount(item);
+          if (n > READ.listItemWords) reasons.push(`block "${b.heading}": a ${n}-word list item ${clip(item)}; the limit is ${READ.listItemWords}`);
+        }
+        continue;
+      }
+      const text = para.lines[0]!;
+      const n = wordCount(text);
+      const ss = sentencesOf(text).length;
+      if (n > READ.paragraphWords) reasons.push(`block "${b.heading}": a ${n}-word paragraph ${clip(text)}; split it (limit ${READ.paragraphWords} words)`);
+      else if (ss > READ.paragraphSentences) reasons.push(`block "${b.heading}": a ${ss}-sentence paragraph ${clip(text)}; split it (limit ${READ.paragraphSentences})`);
+      longSentences(text, `block "${b.heading}"`);
+    }
+  }
+  for (const f of copy.faqs) {
+    const n = wordCount(f.answer);
+    if (n > READ.faqAnswerWords) reasons.push(`FAQ ${clip(f.question)}: answer is ${n} words; the limit is ${READ.faqAnswerWords}`);
+    longSentences(f.answer, `FAQ ${clip(f.question)}`);
+  }
+  return { gate: 'G10', passed: reasons.length === 0, critical: true, score: null, reasons };
+}
+
 /* ── G8 / G9 from the judge ──────────────────────────────────────────────── */
 
 export function judgeGates(judge: JudgeVerdict): GateResult[] {
@@ -284,13 +333,13 @@ export function runCodeGates(copy: DraftCopy, ctx: GateContext): { results: Gate
   const g1 = gateG1(c, ctx);
   const { groundedBy, ...g1Result } = g1;
   return {
-    results: [g1Result, gateG2(c, ctx, groundedBy), gateG3(ctx), gateG4(c, ctx), gateG5(c, ctx), gateG6(c, ctx), g7.result],
+    results: [g1Result, gateG2(c, ctx, groundedBy), gateG3(ctx), gateG4(c, ctx), gateG5(c, ctx), gateG6(c, ctx), g7.result, gateG10(c)],
     fixed: c,
   };
 }
 
 /** Gates a rewrite can fix. G2/G3/G4/G6 are data problems: rewording does not help. */
-const REWRITABLE = new Set(['G1', 'G5', 'G8', 'G9']);
+const REWRITABLE = new Set(['G1', 'G5', 'G8', 'G9', 'G10']);
 
 export type Next =
   | { kind: 'judge' }

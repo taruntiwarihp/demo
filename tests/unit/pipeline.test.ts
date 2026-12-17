@@ -5,13 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  decideNext, gateG1, gateG2, gateG3, gateG4, gateG5, gateG6, gateG7, judgeGates, runCodeGates, properNouns,
+  decideNext, gateG10, gateG1, gateG2, gateG3, gateG4, gateG5, gateG6, gateG7, judgeGates, runCodeGates, properNouns,
 } from '@/pipeline/gates';
 import { computeConfidence, licenceAllowed } from '@/pipeline/confidence';
 import { verifyCandidates } from '@/pipeline/verify';
 import { planRequests, idempotencyKey } from '@/pipeline/jobs';
 import { robotsAllows, wikidataMatches, htmlToText } from '@/pipeline/collect';
-import { overlap, sameClaim, wordDiff, hashOf, timesIn } from '@/pipeline/text';
+import { overlap, sameClaim, wordDiff, hashOf, timesIn, paragraphsOf, sentencesOf } from '@/pipeline/text';
 import { extractJson, parseReply, JudgeReply } from '@/pipeline/schemas';
 import type { DraftCopy, GateContext } from '@/pipeline/types';
 
@@ -409,5 +409,51 @@ describe('scripts/pipeline-call.sh (stub CLI, no model calls)', () => {
   it('is valid bash', () => {
     expect(() => execFileSync('bash', ['-n', join(repo, 'scripts', 'pipeline-call.sh')])).not.toThrow();
     expect(() => execFileSync('bash', ['-n', join(repo, 'scripts', 'pipeline-night.sh')])).not.toThrow();
+  });
+});
+
+describe('G10 readability: short paragraphs, easy to listen to (owner rule 2026-12-17)', () => {
+  const sentence = (n: number) => Array.from({ length: n }, (_, i) => (i ? `word${i}` : "Word")).join(' ') + '.';
+  it('the clean page passes', () => {
+    expect(gateG10(copy())).toMatchObject({ gate: 'G10', passed: true, critical: true });
+  });
+  it('splits paragraphs on blank lines and reads "- " lines as one list', () => {
+    expect(paragraphsOf('One.\n\nTwo.\n- a\n')).toEqual([
+      { kind: 'p', lines: ['One.'] }, { kind: 'p', lines: ['Two. - a'] },
+    ]);
+    expect(paragraphsOf('Intro.\n\n- Gates open at 8:00\n- Close at 17:30')).toEqual([
+      { kind: 'p', lines: ['Intro.'] }, { kind: 'list', lines: ['Gates open at 8:00', 'Close at 17:30'] },
+    ]);
+  });
+  it('splits sentences but not after St. or inside a.m. times', () => {
+    expect(sentencesOf('Visit St. Mary\'s first. It opens at 8 a.m. daily. Go early!')).toEqual([
+      "Visit St. Mary's first.", 'It opens at 8 a.m. daily.', 'Go early!',
+    ]);
+  });
+  it('a wall of text fails and asks for a split', () => {
+    const wall = Array.from({ length: 5 }, () => sentence(12)).join(' ');
+    const r = gateG10(copy({ blocks: [{ heading: 'What it is', bodyMd: wall, citedFactIds: [] }, copy().blocks[1]!] }));
+    expect(r.passed).toBe(false);
+    expect(r.reasons.join(' ')).toMatch(/60-word paragraph.*split it/);
+  });
+  it('four short sentences in one paragraph fail; the same text in two paragraphs passes', () => {
+    const four = [sentence(6), sentence(6), sentence(6), sentence(6)];
+    expect(gateG10(copy({ blocks: [{ heading: 'A', bodyMd: four.join(' '), citedFactIds: [] }] })).passed).toBe(false);
+    expect(gateG10(copy({ blocks: [{ heading: 'A', bodyMd: `${four[0]} ${four[1]}\n\n${four[2]} ${four[3]}`, citedFactIds: [] }] })).passed).toBe(true);
+  });
+  it('a long sentence, a long list item and a long FAQ answer each fail', () => {
+    expect(gateG10(copy({ answer: sentence(30) })).reasons[0]).toMatch(/30-word sentence/);
+    const list = 'Before you go:\n\n- ' + sentence(22) + '\n- Carry water';
+    expect(gateG10(copy({ blocks: [{ heading: 'A', bodyMd: list, citedFactIds: [] }] })).reasons[0]).toMatch(/22-word list item/);
+    const faqs = [{ question: 'Q?', answer: `${sentence(20)} ${sentence(20)} ${sentence(10)}`, citedFactIds: [] }];
+    expect(gateG10(copy({ faqs })).reasons[0]).toMatch(/answer is 50 words/);
+  });
+  it('a G10 failure sends the page back for a rewrite before any judge call', () => {
+    const wall = Array.from({ length: 5 }, () => sentence(12)).join(' ');
+    const { results } = runCodeGates(copy({ blocks: [{ heading: 'What it is', bodyMd: wall, citedFactIds: [] }, copy().blocks[1]!] }), ctx());
+    const g10 = results.find((r) => r.gate === 'G10')!;
+    expect(g10.passed).toBe(false);
+    expect(decideNext([g10], 0, false).kind).toBe('rewrite');
+    expect(decideNext([g10], 2, false)).toMatchObject({ kind: 'queue', status: 'gate_failed' });
   });
 });

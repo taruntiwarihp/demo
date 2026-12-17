@@ -180,7 +180,7 @@ export default async function EntityEditorPage({ params }: Props) {
               {blocks.map((b) => (
                 <div key={b.id} className="p-4">
                   <p className="text-[14px] font-semibold">{b.heading}</p>
-                  <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{b.bodyMd}</p>
+                  <p className="mt-1.5 whitespace-pre-line text-[14px] leading-relaxed text-ink-soft">{b.bodyMd}</p>
                   {b.citedFactIds.length > 0 && (
                     <p className="mt-2 font-mono text-[11px] text-muted">
                       cited_fact_ids: [{b.citedFactIds.join(', ')}]

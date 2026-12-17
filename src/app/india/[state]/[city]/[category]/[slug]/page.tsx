@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ProseBody } from '@/components/ProseBody';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SiteFrame } from '@/components/SiteFrame';
@@ -167,7 +168,7 @@ export default async function EntityPage({ params }: Props) {
               <h2 className="wg-rule font-display text-[24px] font-semibold tracking-[-0.015em] md:text-[27px]">
                 {block.heading}
               </h2>
-              <p className="wg-prose mt-5">{block.bodyMd}</p>
+              <ProseBody body={block.bodyMd} className="mt-5" />
               {/* One ad, after the first section — never above the fold. */}
               {i === 0 && entity.blocks.length > 1 && <AdSlot name="in-article" />}
             </section>

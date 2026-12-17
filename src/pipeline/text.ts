@@ -186,6 +186,35 @@ export function wordCount(s: string): number {
   return words(s).length;
 }
 
+/** A block body split into paragraphs (blank line between). A run of "- " lines is one list. */
+export function paragraphsOf(body: string): { kind: 'p' | 'list'; lines: string[] }[] {
+  return body
+    .split(/\n[ \t]*\n/)
+    .map((chunk) => chunk.split('\n').map((l) => l.trim()).filter(Boolean))
+    .filter((lines) => lines.length > 0)
+    .map((lines) => lines.every((l) => /^[-*•]\s+/.test(l))
+      ? { kind: 'list' as const, lines: lines.map((l) => l.replace(/^[-*•]\s+/, '')) }
+      : { kind: 'p' as const, lines: [lines.join(' ')] });
+}
+
+const ABBREV = new Set(['st', 'dr', 'mr', 'mrs', 'ms', 'no', 'rs', 'approx', 'e.g', 'i.e', 'vs', 'mt', 'ft']);
+
+/** Sentences, split after . ! ? before a capital or digit; "St." and "a.m. to" do not split. */
+export function sentencesOf(text: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  const re = /[.!?]+["”’)]*\s+(?=["“‘(]?[\p{Lu}\p{N}])/gu;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const before = text.slice(start, m.index).split(/\s+/).pop()!.toLowerCase().replace(/^[("“‘]+/, '');
+    if (ABBREV.has(before)) continue;
+    out.push(text.slice(start, m.index + m[0].trimEnd().length).trim());
+    start = m.index + m[0].length;
+  }
+  const rest = text.slice(start).trim();
+  if (rest) out.push(rest);
+  return out;
+}
+
 /** Great-circle distance in km. */
 export function haversineKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const R = 6371;

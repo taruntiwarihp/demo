@@ -51,7 +51,7 @@ export interface GateContext {
 }
 
 export interface GateResult {
-  gate: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8' | 'G9';
+  gate: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8' | 'G9' | 'G10';
   passed: boolean;
   critical: boolean;
   score: number | null;

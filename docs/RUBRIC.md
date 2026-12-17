@@ -20,10 +20,15 @@ for a rewrite (at most 2), then to the editor queue.
 
 ## Editorial quality (G9), 1–5
 
-- **5** Clear, specific, plain English; correct local terms; no filler or
-  stock phrases (see `docs/STYLE.md` rule 5); headings in sentence case.
-- **4** One or two weak sentences or stock phrases.
-- **3** Several stock phrases, repetition or awkward sentences.
+- **5** Clear, specific, plain English that reads well aloud: short
+  paragraphs, short sentences, speaks to the reader ("you"), opens each block
+  with a useful fact, uses a list where items are parallel; correct local
+  terms; no filler or stock phrases (see `docs/STYLE.md`); headings in
+  sentence case.
+- **4** One or two weak sentences or stock phrases, or one paragraph that
+  feels dense.
+- **3** Several stock phrases, repetition or awkward sentences, or text that
+  reads as a block rather than a conversation with the reader.
 - **2** Reads like marketing copy.
 - **1** Unreadable or mostly filler.
 
