@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashOf } from './text.ts';
 
-export type Purpose = 'extract' | 'write' | 'judge';
+export type Purpose = 'extract' | 'write' | 'judge' | 'car_extract';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');

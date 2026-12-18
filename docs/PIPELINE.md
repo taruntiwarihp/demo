@@ -195,3 +195,16 @@ sourced store first.
 **Admin.** /admin/cities lists waves 0 and 1 with a country filter; /admin/queue
 filters by country and city. The city publish rule (`lib/city-publish.ts`) is
 the same in every country.
+
+## Phase 6: Cars, India EVs (2026-12-18)
+
+- Stages `car_collect` (code: the model's official page + its same-site spec page; robots.txt, 4 s per host,
+  aggregators never read) → `car_extract` (one CLI call, prompt `car-extract-v1`, batch of 3 models) →
+  `car_verify` (code: quote on the page, numbers in the quote, units, sane ranges, range test cycle
+  MIDC/ARAI/WLTP in the quote, NCAP programme + year, ex-showroom ₹ only; conflicts held) → `car_queue`.
+- Drafts live in `car_documents` / `car_spec_candidates`. The pipeline never writes `facts`: an editor's
+  Approve in /admin/cars copies a claim into `facts` (car_model_id set) with its source and quote.
+- Caps: travel first. Cars start only when travel has nothing left, and use at most
+  `PIPELINE_CARS_MAX_CALLS` (3) of the night's calls on `PIPELINE_CARS_MAX_ITEMS` (3) models.
+- Manual run: `PIPELINE_SCOPE=cars PIPELINE_CARS=<ids> PIPELINE_MAX_CALLS=1 scripts/pipeline-night.sh`.
+- Catalogue: `data/cars-india-ev.json` (identity only) → `scripts/seed-cars.sh` (drafts, idempotent).

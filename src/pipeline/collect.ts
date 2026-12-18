@@ -27,9 +27,9 @@ export interface FetchedDoc {
 
 export interface CodeCandidate { type: string; key: string; value: string; quote: string }
 
-type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
-async function getText(url: string, f: Fetcher, accept = 'text/html,application/json'): Promise<string> {
+export async function getText(url: string, f: Fetcher, accept = 'text/html,application/json'): Promise<string> {
   const host = new URL(url).hostname;
   if (BLOCKED_HOSTS.test(host)) throw new Error(`${host} is never fetched`);
   const res = await f(url, {

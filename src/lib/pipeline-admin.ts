@@ -13,7 +13,7 @@ async function rows<T extends Row>(q: ReturnType<typeof sql>): Promise<T[]> {
   return (await db.execute(q)).rows as T[];
 }
 
-export const STAGE_ORDER = ['collect', 'extract', 'verify', 'write', 'gate', 'judge', 'rewrite', 'queue'] as const;
+export const STAGE_ORDER = ['collect', 'extract', 'verify', 'write', 'gate', 'judge', 'rewrite', 'queue', 'car_collect', 'car_extract', 'car_verify', 'car_queue'] as const;
 
 export const GATE_LABELS: Record<string, string> = {
   G1: 'Grounding', G2: 'Source reliability', G3: 'Consistency', G4: 'Licensing',

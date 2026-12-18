@@ -57,6 +57,44 @@ export function parseExtractReply(text: string): { reply: ExtractReply; dropped:
   return { reply: { entities }, dropped };
 }
 
+/* ── cars (Phase 6) ── */
+
+export const CarSpec = z.object({
+  doc_id: z.number().int().positive(),
+  variant: z.string().max(160).default(''),
+  type: z.string().min(1).max(32),
+  key: z.string().max(64).optional(),
+  value: z.string().min(1).max(200),
+  qualifier: z.string().max(64).optional().default(''),
+  quote: z.string().min(8).max(600),
+});
+export type CarSpec = z.infer<typeof CarSpec>;
+export interface CarExtractReply { models: { model_id: number; specs: CarSpec[] }[] }
+
+const CarEnvelope = z.object({
+  models: z.array(z.object({ model_id: z.number().int().positive(), specs: z.array(z.unknown()) })).min(1),
+});
+
+/** Like parseExtractReply: the envelope is strict, specs are checked one by one. */
+export function parseCarExtractReply(text: string): { reply: CarExtractReply; dropped: number } {
+  const env = CarEnvelope.safeParse(extractJson(text));
+  if (!env.success) {
+    const first = env.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`reply failed the schema: ${first}`);
+  }
+  let dropped = 0;
+  const models = env.data.models.map((m) => {
+    const specs: CarSpec[] = [];
+    for (const s of m.specs) {
+      const r = CarSpec.safeParse(s);
+      if (r.success && specs.length < 40) specs.push(r.data);
+      else dropped++;
+    }
+    return { model_id: m.model_id, specs };
+  });
+  return { reply: { models }, dropped };
+}
+
 export const WriteReply = z.object({
   entities: z.array(z.object({
     entity_id: z.number().int().positive(),

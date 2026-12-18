@@ -1,6 +1,6 @@
 import {
   pgTable, pgEnum, serial, integer, text, varchar, boolean, timestamp,
-  doublePrecision, jsonb, index, uniqueIndex, primaryKey, smallint, bigint,
+  doublePrecision, jsonb, index, uniqueIndex, primaryKey, smallint, bigint, check,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -23,6 +23,9 @@ export const categorySlug = pgEnum('category_slug', [
 export const factType = pgEnum('fact_type', [
   'price', 'opening_hours', 'duration', 'veg_status', 'signature',
   'crowd', 'transit', 'season', 'accessibility', 'contact',
+  // Phase 6 (cars): specs of a car model or variant, never of an entity.
+  'range_km', 'battery_kwh', 'charge_dc_kw', 'charge_ac_kw', 'power_kw', 'torque_nm',
+  'seats', 'boot_l', 'safety_rating', 'warranty', 'price_range',
 ]);
 
 export const confidence = pgEnum('confidence', ['high', 'medium', 'low']);
@@ -131,6 +134,131 @@ export const cities = pgTable('cities', {
   index('cities_tier_idx').on(t.tier),
 ]);
 
+/* ───────────────────────── cars (roadmap §7, Phase 6: India EVs) ─────────────────────────
+   Identity lives here (brand, model, variant; Wikidata ids, CC0). Every spec is
+   a row in `facts` (car_model_id / car_variant_id set, entity_id null), so
+   sources, verification dates and expiry work exactly as for travel facts.
+
+   Drafts never touch `facts`: the night pipeline reads the manufacturer's own
+   page into car_documents, the model extracts claims with a verbatim quote
+   into car_spec_candidates, code verifies them, and only an editor's approval
+   in /admin/cars copies one into `facts`. A model renders publicly only when
+   it is `published` (lib/queries.ts getPublishedCars). */
+
+export const carBrands = pgTable('car_brands', {
+  id: serial('id').primaryKey(),
+  slug: varchar('slug', { length: 64 }).notNull().unique(),
+  name: varchar('name', { length: 128 }).notNull(),
+  wikidataId: varchar('wikidata_id', { length: 32 }),
+  state: editorialState('state').notNull().default('draft'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const carModels = pgTable('car_models', {
+  id: serial('id').primaryKey(),
+  brandId: integer('brand_id').notNull().references(() => carBrands.id, { onDelete: 'cascade' }),
+  slug: varchar('slug', { length: 96 }).notNull(),
+  name: varchar('name', { length: 160 }).notNull(),
+  aliases: jsonb('aliases').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  wikidataId: varchar('wikidata_id', { length: 32 }),
+  /** The manufacturer's own model page: the only place specs are read from. */
+  officialUrl: text('official_url').notNull(),
+  /** hatchback | sedan | suv | mpv | coupe | roadster — set by an editor, never guessed. */
+  bodyType: varchar('body_type', { length: 24 }),
+  powertrain: varchar('powertrain', { length: 8 }).notNull().default('ev'),
+  /** Country the catalogue entry is for (India first). */
+  marketCountryId: integer('market_country_id').references(() => countries.id, { onDelete: 'set null' }),
+  state: editorialState('state').notNull().default('draft'),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  lastCollectedAt: timestamp('last_collected_at', { withTimezone: true }),
+  /** Why the last collect read nothing (blocked, robots.txt, JavaScript-only page). */
+  lastCollectNote: text('last_collect_note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('car_models_brand_slug_uq').on(t.brandId, t.slug),
+  index('car_models_state_idx').on(t.state),
+]);
+
+export const carVariants = pgTable('car_variants', {
+  id: serial('id').primaryKey(),
+  modelId: integer('model_id').notNull().references(() => carModels.id, { onDelete: 'cascade' }),
+  slug: varchar('slug', { length: 96 }).notNull(),
+  /** As the manufacturer names it: "Long Range 45 kWh". */
+  name: varchar('name', { length: 160 }).notNull(),
+  state: editorialState('state').notNull().default('draft'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('car_variants_model_slug_uq').on(t.modelId, t.slug)]);
+
+/** Where a model (or one variant) is sold and its ex-showroom price range.
+ *  The price itself is a `price_range` fact (30-day TTL): this row points at
+ *  it, so an expired price disappears with its fact. */
+export const carMarketAvailability = pgTable('car_market_availability', {
+  id: serial('id').primaryKey(),
+  modelId: integer('model_id').notNull().references(() => carModels.id, { onDelete: 'cascade' }),
+  variantId: integer('variant_id').references(() => carVariants.id, { onDelete: 'cascade' }),
+  countryId: integer('country_id').notNull().references(() => countries.id, { onDelete: 'cascade' }),
+  priceMin: doublePrecision('price_min'),
+  priceMax: doublePrecision('price_max'),
+  currency: varchar('currency', { length: 3 }).notNull(),
+  factId: integer('fact_id').references(() => facts.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('car_market_fact_uq').on(t.factId),
+  index('car_market_model_idx').on(t.modelId, t.countryId),
+]);
+
+/** Text fetched from the manufacturer's own pages (or Bharat NCAP). */
+export const carDocuments = pgTable('car_documents', {
+  id: serial('id').primaryKey(),
+  modelId: integer('model_id').notNull().references(() => carModels.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  title: varchar('title', { length: 256 }),
+  publisher: varchar('publisher', { length: 192 }),
+  /** 1 = Bharat NCAP (government), 2 = the manufacturer. */
+  tier: smallint('tier').notNull().default(2),
+  text: text('text').notNull(),
+  contentHash: varchar('content_hash', { length: 64 }).notNull(),
+  retrievedAt: timestamp('retrieved_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('car_documents_model_url_hash_uq').on(t.modelId, t.url, t.contentHash),
+  index('car_documents_model_idx').on(t.modelId),
+]);
+
+/** One extracted spec claim with its verbatim quote. Never public: approval
+ *  copies it into `facts` (fact_id) and only then can it render. */
+export const carSpecCandidates = pgTable('car_spec_candidates', {
+  id: serial('id').primaryKey(),
+  modelId: integer('model_id').notNull().references(() => carModels.id, { onDelete: 'cascade' }),
+  documentId: integer('document_id').notNull().references(() => carDocuments.id, { onDelete: 'cascade' }),
+  /** As the document names it; empty = the whole model. */
+  variantName: varchar('variant_name', { length: 160 }).notNull().default(''),
+  /** A car fact type from lib/facts.ts (range_km … price_range). */
+  type: varchar('type', { length: 32 }).notNull(),
+  key: varchar('key', { length: 64 }).notNull(),
+  value: text('value').notNull(),
+  valueNorm: text('value_norm').notNull(),
+  numericValue: doublePrecision('numeric_value'),
+  unit: varchar('unit', { length: 24 }),
+  /** Range test cycle (ARAI, MIDC, WLTP) or the safety programme and year. */
+  qualifier: varchar('qualifier', { length: 64 }),
+  quote: text('quote').notNull(),
+  tier: smallint('tier').notNull(),
+  /** extracted | verified | held | rejected | approved | dismissed */
+  status: varchar('status', { length: 16 }).notNull().default('extracted'),
+  reasons: jsonb('reasons').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  extractedBy: varchar('extracted_by', { length: 64 }).notNull(),
+  factId: integer('fact_id').references(() => facts.id, { onDelete: 'set null' }),
+  reviewedBy: integer('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  reviewNote: text('review_note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('car_spec_candidates_uq').on(t.modelId, t.variantName, t.key, t.valueNorm, t.documentId),
+  index('car_spec_candidates_model_idx').on(t.modelId, t.status),
+]);
+
 /* ───────────────────────── entities ─────────────────────────
    One table for places, dishes, festivals and experiences. They differ in
    `category` and in which facts they carry, not in shape — which is what lets
@@ -183,7 +311,13 @@ export const entities = pgTable('entities', {
 
 export const facts = pgTable('facts', {
   id: serial('id').primaryKey(),
-  entityId: integer('entity_id').notNull().references(() => entities.id, { onDelete: 'cascade' }),
+  /** The entry a travel fact belongs to. Null only for a car fact (Phase 6),
+   *  which carries car_model_id instead (CHECK facts_owner_ck). */
+  entityId: integer('entity_id').references(() => entities.id, { onDelete: 'cascade' }),
+  carModelId: integer('car_model_id').references(() => carModels.id, { onDelete: 'cascade' }),
+  carVariantId: integer('car_variant_id').references(() => carVariants.id, { onDelete: 'cascade' }),
+  /** Car facts: the range test cycle (MIDC, ARAI, WLTP) or the safety programme and year. */
+  qualifier: varchar('qualifier', { length: 64 }),
   type: factType('type').notNull(),
   /** Machine key, e.g. price_for_two. Unique per entity. */
   key: varchar('key', { length: 64 }).notNull(),
@@ -203,6 +337,9 @@ export const facts = pgTable('facts', {
    *  promotes a claim; null on hand-entered facts. */
   corroborationCount: integer('corroboration_count'),
 }, (t) => [
+  check('facts_owner_ck', sql`${t.entityId} IS NOT NULL OR ${t.carModelId} IS NOT NULL`),
+  uniqueIndex('facts_car_key_uq').on(t.carModelId, sql`COALESCE(${t.carVariantId}, 0)`, t.key).where(sql`${t.carModelId} IS NOT NULL`),
+  index('facts_car_model_idx').on(t.carModelId),
   uniqueIndex('facts_entity_key_uq').on(t.entityId, t.key),
   index('facts_expiry_idx').on(t.expiresAt),
   index('facts_entity_idx').on(t.entityId),

@@ -19,9 +19,10 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
-import { dueJobs, enqueue, failJob, LLM_STAGES, markWaiting, planRequests, releaseWaiting, type JobRow, type Q, type Stage } from './jobs.ts';
+import { dueJobs, enqueue, failJob, finishJob, isCarStage, LLM_STAGES, markWaiting, planRequests, releaseWaiting, type JobRow, type Q, type Stage } from './jobs.ts';
 import { loadPrompt, MODEL, type Purpose } from './prompts.ts';
-import { JudgeReply, parseExtractReply, parseReply, WriteReply } from './schemas.ts';
+import { JudgeReply, parseCarExtractReply, parseExtractReply, parseReply, WriteReply } from './schemas.ts';
+import { applyCarExtract, buildCarExtractInput, CAR_CODE_HANDLERS, enqueueCarCollect, pickCarTargets } from './cars-stages.ts';
 import {
   applyExtract, applyJudge, applyWrite, buildExtractInput, buildJudgeInput, buildWriteInput, CODE_HANDLERS, type StageCtx,
 } from './stages.ts';
@@ -37,7 +38,28 @@ const BATCH = {
 };
 const RADIUS_KM = Number(process.env.PIPELINE_CITY_RADIUS_KM || 40);
 const JUDGE_MODEL = process.env.PIPELINE_JUDGE_MODEL || MODEL;
-const CODE_STAGES: Stage[] = ['collect', 'verify', 'gate', 'queue'];
+const TRAVEL_CODE_STAGES: Stage[] = ['collect', 'verify', 'gate', 'queue'];
+const CAR_CODE_STAGES: Stage[] = ['car_collect', 'car_verify', 'car_queue'];
+
+/**
+ * Cars (Phase 6) share the night's caps with travel, and travel goes first:
+ * cars run only when travel has nothing left to send in this run, and then
+ * use at most PIPELINE_CARS_MAX_CALLS (default 3) of the run's calls for at
+ * most PIPELINE_CARS_MAX_ITEMS (default 3) models. PIPELINE_SCOPE=cars|travel
+ * limits a run to one side (testing; the cron line leaves it at "all").
+ */
+export const SCOPE = (process.env.PIPELINE_SCOPE || 'all') as 'all' | 'travel' | 'cars';
+export const CARS_MAX_CALLS = Math.max(0, Number(process.env.PIPELINE_CARS_MAX_CALLS ?? 3));
+export const CARS_MAX_ITEMS = Math.max(0, Number(process.env.PIPELINE_CARS_MAX_ITEMS ?? 3));
+const CARS_BATCH = Math.max(1, Number(process.env.PIPELINE_BATCH_CARS || 3));
+const CODE_STAGES: Stage[] = SCOPE === 'travel' ? TRAVEL_CODE_STAGES : SCOPE === 'cars' ? CAR_CODE_STAGES : [...TRAVEL_CODE_STAGES, ...CAR_CODE_STAGES];
+
+/** How many model calls cars may still make in this run. Pure, for the tests. */
+export function carCallsLeft(o: { maxCalls: number; callsUsed: number; pending: number; carCallsUsed: number; carPending: number; carsMax: number }): number {
+  const overall = o.maxCalls - o.callsUsed - o.pending;
+  const cars = o.carsMax - o.carCallsUsed - o.carPending;
+  return Math.max(0, Math.min(overall, cars));
+}
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -88,6 +110,10 @@ export async function ingestReplies(ctx: StageCtx, work = WORK): Promise<{ inges
           const { reply, dropped } = parseExtractReply(r.result!);
           await applyExtract(ctx, job, reply, r.model, r.prompt_version, dropped);
         }
+        else if (r.purpose === 'car_extract') {
+          const { reply, dropped } = parseCarExtractReply(r.result!);
+          await applyCarExtract(ctx, job, reply, r.model, r.prompt_version, dropped);
+        }
         else if (r.purpose === 'write') await applyWrite(ctx, job, parseReply(WriteReply, r.result!), r.model, r.prompt_version);
         else await applyJudge(ctx, job, parseReply(JudgeReply, r.result!));
         ingested++;
@@ -113,7 +139,8 @@ export async function runCodeStages(ctx: StageCtx, limit = 200): Promise<number>
     for (const job of jobs) {
       await ctx.q(`UPDATE content_jobs SET status = 'running', updated_at = NOW() WHERE id = $1`, [job.id]);
       try {
-        await CODE_HANDLERS[job.stage as keyof typeof CODE_HANDLERS](ctx, job);
+        const handlers = { ...CODE_HANDLERS, ...CAR_CODE_HANDLERS };
+        await handlers[job.stage as keyof typeof handlers](ctx, job);
       } catch (err) {
         await failJob(ctx.q, job.id, (err as Error).stack?.slice(0, 1500) ?? String(err));
       }
@@ -129,14 +156,29 @@ export async function writeRequests(ctx: StageCtx, runId: number, maxCalls: numb
   const { q } = ctx;
   const due = await dueJobs(q, [...LLM_STAGES], 200);
   const [{ n: used }] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM llm_calls WHERE run_id = $1', [runId]) as [{ n: number }];
-  const pendingFiles = existsSync(join(work, 'req')) ? readdirSync(join(work, 'req')).filter((f) => f.endsWith('.json')).length : 0;
-  const plan = planRequests(due, { maxCalls, callsUsed: used, pending: pendingFiles }, BATCH);
+  const [{ n: carUsed }] = await q<{ n: number }>(
+    `SELECT COUNT(*)::int AS n FROM llm_calls WHERE run_id = $1 AND purpose = 'car_extract'`, [runId]) as [{ n: number }];
+  const pendingList = existsSync(join(work, 'req')) ? readdirSync(join(work, 'req')).filter((f) => f.endsWith('.json')) : [];
+  const pendingFiles = pendingList.length;
+  const carPending = pendingList.filter((f) => f.includes('-car_extract-')).length;
+  const travelDue = SCOPE === 'cars' ? [] : due.filter((j) => !isCarStage(j.stage));
+  const carDue = SCOPE === 'travel' ? [] : await latestPerModel(q, due.filter((j) => isCarStage(j.stage)));
+  const plan = planRequests(travelDue, { maxCalls, callsUsed: used, pending: pendingFiles }, BATCH);
+  let capped = plan.capped;
+  // Travel first: car requests only when travel sends nothing in this step and waits on nothing.
+  if (carDue.length && plan.requests.length === 0 && pendingFiles - carPending === 0 && (await travelIdle(q))) {
+    const left = carCallsLeft({ maxCalls, callsUsed: used, pending: pendingFiles, carCallsUsed: carUsed, carPending, carsMax: CARS_MAX_CALLS });
+    const carPlan = planRequests(carDue, { maxCalls: left, callsUsed: 0, pending: 0 }, { car_extract: CARS_BATCH });
+    plan.requests.push(...carPlan.requests);
+    capped = capped || carPlan.capped;
+  }
   mkdirSync(join(work, 'req'), { recursive: true });
   const written: string[] = [];
   for (const r of plan.requests) {
     const prompt = loadPrompt(r.purpose);
     const input = r.purpose === 'extract' ? await buildExtractInput(q, r.jobs)
       : r.purpose === 'write' ? await buildWriteInput(q, r.jobs)
+      : r.purpose === 'car_extract' ? await buildCarExtractInput(q, r.jobs)
       : await buildJudgeInput(q, r.jobs);
     const id = `r${runId}-${r.purpose}-${hashOf(r.jobs.map((j) => j.id)).slice(0, 10)}-${Date.now().toString(36)}`;
     const model = r.purpose === 'judge' ? JUDGE_MODEL : MODEL;
@@ -147,7 +189,43 @@ export async function writeRequests(ctx: StageCtx, runId: number, maxCalls: numb
     await markWaiting(q, r.jobs.map((j) => j.id), id, runId);
     written.push(id);
   }
-  return { requests: written.length, capped: plan.capped, due: due.length, callsUsed: used };
+  return { requests: written.length, capped, due: due.length, callsUsed: used };
+}
+
+/** Two extract jobs for one model (an old one released, a newer collect): only the newest is sent. */
+async function latestPerModel(q: Q, jobs: JobRow[]): Promise<JobRow[]> {
+  const newest = new Map<string, JobRow>();
+  for (const j of jobs) {
+    const k = `${j.stage}:${j.target_id}`;
+    const cur = newest.get(k);
+    if (!cur || j.id > cur.id) newest.set(k, j);
+  }
+  const keep = new Set([...newest.values()].map((j) => j.id));
+  for (const j of jobs) {
+    if (!keep.has(j.id)) await finishJob(q, j.id, { superseded: newest.get(`${j.stage}:${j.target_id}`)!.id });
+  }
+  return jobs.filter((j) => keep.has(j.id));
+}
+
+/** Travel has nothing left to run now: no travel job due, running or waiting on a reply. */
+export async function travelIdle(q: Q): Promise<boolean> {
+  if (SCOPE === 'cars') return true;
+  if (SCOPE === 'travel') return false;
+  const [r] = await q<{ n: number }>(
+    `SELECT COUNT(*)::int AS n FROM content_jobs
+      WHERE target_type <> 'car_model'
+        AND (status IN ('running', 'waiting_llm') OR (status IN ('queued', 'failed') AND next_run_at <= NOW()))`);
+  return (r?.n ?? 0) === 0;
+}
+
+/** Start car work once per run, when travel is idle (or the run is cars-only). */
+export async function maybeStartCars(ctx: StageCtx, runId: number, cycle: string): Promise<number> {
+  if (SCOPE === 'travel' || CARS_MAX_ITEMS === 0 || CARS_MAX_CALLS === 0) return 0;
+  const [started] = await ctx.q<{ n: number; named: boolean }>(
+    `SELECT (SELECT COUNT(*)::int FROM content_jobs WHERE run_id = $1 AND target_type = 'car_model') AS n,
+            COALESCE((SELECT note LIKE 'cars:%' FROM pipeline_runs WHERE id = $1), FALSE) AS named`, [runId]);
+  if ((started?.n ?? 0) > 0 || started?.named || !(await travelIdle(ctx.q))) return 0;
+  return enqueueCarCollect(ctx.q, await pickCarTargets(ctx.q, CARS_MAX_ITEMS, cycle), cycle, runId);
 }
 
 /* ── which entries a run starts ─────────────────────────────────────────── */
@@ -228,22 +306,29 @@ async function main() {
       }
       const released = await releaseWaiting(q);
       const ids = arg('entities')?.split(',').map(Number).filter(Boolean);
+      const carIds = arg('cars')?.split(',').map(Number).filter(Boolean) ?? [];
       const cycle = arg('cycle') || 'c1';
-      const targets = ids?.length ? ids.slice(0, maxItems) : await pickTargets(q, maxItems, cycle);
+      const targets = SCOPE === 'cars' ? [] : ids?.length ? ids.slice(0, maxItems) : await pickTargets(q, maxItems, cycle);
+      // Named car models (testing / a hand-run): started now, still under the car call cap.
+      const carsCreated = carIds.length ? await enqueueCarCollect(q, carIds.slice(0, Math.max(1, CARS_MAX_ITEMS)), cycle, id) : 0;
+      // A run that named its car models picks no others.
+      if (carIds.length) await q('UPDATE pipeline_runs SET note = $2 WHERE id = $1', [id, `cars:${carIds.join(',')}`]);
       let created = 0;
       for (const t of targets) {
         const e = await enqueue(q, { targetId: t, stage: 'collect', input: { cycle }, runId: id });
         if (e.created) created++;
       }
-      console.log(JSON.stringify({ run: id, targets, created, released }));
+      console.log(JSON.stringify({ run: id, scope: SCOPE, targets, created, cars: carIds, carsCreated, released }));
     } else if (cmd === 'step') {
       if (!runIdArg) throw new Error('--run is required');
       const [run] = await q<{ max_calls: number }>('SELECT max_calls FROM pipeline_runs WHERE id = $1', [runIdArg]);
       if (!run) throw new Error(`run ${runIdArg} not found`);
       const ing = await ingestReplies(ctx);
-      const code = await runCodeStages(ctx);
+      let code = await runCodeStages(ctx);
+      const carsStarted = await maybeStartCars(ctx, runIdArg, arg('cycle') || 'c1');
+      if (carsStarted) code += await runCodeStages(ctx);
       const req = await writeRequests(ctx, runIdArg, run.max_calls);
-      console.log(JSON.stringify({ ...ing, codeJobs: code, ...req }));
+      console.log(JSON.stringify({ ...ing, codeJobs: code, carsStarted, ...req }));
     } else if (cmd === 'finish-run') {
       if (!runIdArg) throw new Error('--run is required');
       const status = arg('status') || 'done';
@@ -255,13 +340,18 @@ async function main() {
     } else if (cmd === 'plan') {
       // Read-only: which entries a run would start (PIPELINE_DRY_RUN=1 in the night script).
       const maxItems = Number(arg('max-items') || 2);
-      const ids = await pickTargets(q, maxItems, arg('cycle') || 'c1');
+      const ids = SCOPE === 'cars' ? [] : await pickTargets(q, maxItems, arg('cycle') || 'c1');
       const named = ids.length ? await q<{ id: number; name: string; city: string | null; state: string }>(
         `SELECT e.id, e.name, c.name AS city, e.state::text AS state FROM entities e LEFT JOIN cities c ON c.id = e.city_id
           WHERE e.id = ANY($1::int[])`, [ids]) : [];
       const order = new Map(ids.map((id, i) => [id, i]));
       named.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-      console.log(JSON.stringify({ wouldStart: named, batch: BATCH }));
+      const carIds = SCOPE === 'travel' ? [] : await pickCarTargets(q, CARS_MAX_ITEMS, arg('cycle') || 'c1');
+      const cars = carIds.length ? await q<{ id: number; brand: string; model: string }>(
+        `SELECT m.id, b.name AS brand, m.name AS model FROM car_models m JOIN car_brands b ON b.id = m.brand_id
+          WHERE m.id = ANY($1::int[]) ORDER BY m.last_collected_at NULLS FIRST, m.id`, [carIds]) : [];
+      console.log(JSON.stringify({ wouldStart: named, batch: BATCH, scope: SCOPE,
+        carsIfTravelIdle: { models: cars, maxCalls: CARS_MAX_CALLS } }));
     } else if (cmd === 'status') {
       const jobs = await q('SELECT stage, status::text, COUNT(*)::int AS n FROM content_jobs GROUP BY 1, 2 ORDER BY 1, 2');
       const versions = await q('SELECT status, COUNT(*)::int AS n FROM page_versions GROUP BY 1');

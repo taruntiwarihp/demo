@@ -9,7 +9,22 @@
 
 export type FactTypeKey =
   | 'price' | 'opening_hours' | 'duration' | 'veg_status' | 'signature'
-  | 'crowd' | 'transit' | 'season' | 'accessibility' | 'contact';
+  | 'crowd' | 'transit' | 'season' | 'accessibility' | 'contact'
+  | CarFactTypeKey;
+
+/** Phase 6: specs of a car model or variant (facts.car_model_id), never of an entity. */
+export type CarFactTypeKey =
+  | 'range_km' | 'battery_kwh' | 'charge_dc_kw' | 'charge_ac_kw' | 'power_kw' | 'torque_nm'
+  | 'seats' | 'boot_l' | 'safety_rating' | 'warranty' | 'price_range';
+
+export const CAR_FACT_TYPES: readonly CarFactTypeKey[] = [
+  'range_km', 'battery_kwh', 'charge_dc_kw', 'charge_ac_kw', 'power_kw', 'torque_nm',
+  'seats', 'boot_l', 'safety_rating', 'warranty', 'price_range',
+];
+
+export function isCarFactType(t: string): t is CarFactTypeKey {
+  return (CAR_FACT_TYPES as readonly string[]).includes(t);
+}
 
 export interface FactPresentation {
   /** Text glyph — the prototype's icon language, kept deliberately. */
@@ -33,7 +48,29 @@ export const FACT_TYPES: Record<FactTypeKey, FactPresentation> = {
   season:        { icon: '❄',  label: 'Season',       ttlDays: 365, palette: 'teal' },
   accessibility: { icon: '♿', label: 'Access',       ttlDays: 365, palette: 'indigo' },
   contact:       { icon: '☎',  label: 'Contact',      ttlDays: 365, palette: 'amber' },
+
+  // ── Cars (Phase 6). A spec sheet changes with a model year, so specs are
+  // re-checked yearly; a crash rating stands for its test (two years); the
+  // ex-showroom price moves monthly, so it is trusted for 30 days only.
+  range_km:      { icon: '⚡', label: 'Claimed range',  ttlDays: 365, palette: 'green' },
+  battery_kwh:   { icon: '🔋', label: 'Battery',        ttlDays: 365, palette: 'teal' },
+  charge_dc_kw:  { icon: '⚡', label: 'DC charging',    ttlDays: 365, palette: 'amber' },
+  charge_ac_kw:  { icon: '🔌', label: 'AC charging',    ttlDays: 365, palette: 'amber' },
+  power_kw:      { icon: '◆',  label: 'Power',          ttlDays: 365, palette: 'red' },
+  torque_nm:     { icon: '◆',  label: 'Torque',         ttlDays: 365, palette: 'red' },
+  seats:         { icon: '👤', label: 'Seats',          ttlDays: 730, palette: 'violet' },
+  boot_l:        { icon: '▣',  label: 'Boot',           ttlDays: 730, palette: 'violet' },
+  safety_rating: { icon: '★',  label: 'Safety rating',  ttlDays: 730, palette: 'indigo' },
+  warranty:      { icon: '✓',  label: 'Warranty',       ttlDays: 365, palette: 'indigo' },
+  price_range:   { icon: '',   label: 'Ex-showroom price', ttlDays: 30, palette: 'green' },
 };
+
+/** The travel chip types (everything except cars): what entity pages, the
+ *  entity fact editor and the About page list. */
+export type TravelFactTypeKey = Exclude<FactTypeKey, CarFactTypeKey>;
+export const TRAVEL_FACT_TYPES = (Object.keys(FACT_TYPES) as FactTypeKey[]).filter(
+  (t): t is TravelFactTypeKey => !isCarFactType(t),
+);
 
 export const PALETTE_CLASSES: Record<FactPresentation['palette'], string> = {
   green:  'bg-fact-green-bg text-fact-green-fg border-fact-green-bd',

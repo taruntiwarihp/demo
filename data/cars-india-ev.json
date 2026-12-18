@@ -1,0 +1,62 @@
+{
+  "about": "Phase 6 seed: electric car models on sale in India, identity only. Specs are never listed here: the night pipeline reads them from the manufacturer's own page (car_collect), and an editor approves each one in /admin/cars. Wikidata ids (CC0) are given only where Wikidata has an item for this exact electric model; null otherwise. URLs were checked on 2026-12-18 with the FactTrail user agent, one request every 4 s per host, robots.txt respected.",
+  "checked": "2026-12-18",
+  "country": "india",
+  "brands": {
+    "Tata": { "wikidata": "Q7687819" },
+    "Mahindra": { "wikidata": "Q848059" },
+    "MG": { "wikidata": "Q65071926" },
+    "Hyundai": { "wikidata": "Q1525445" },
+    "Kia": { "wikidata": "Q35349" },
+    "BYD": { "wikidata": "Q27423" },
+    "Maruti Suzuki": { "wikidata": "Q963718" },
+    "Toyota": { "wikidata": "Q7830808" },
+    "Citroën": { "wikidata": "Q6746" },
+    "Porsche": { "wikidata": "Q40993" }
+  },
+  "models": [
+    { "brand": "Tata", "model": "Tiago EV", "url": "https://ev.tata.cars/tiago/ev.html", "wikidata": "Q135089676" },
+    { "brand": "Tata", "model": "Tigor EV", "url": "https://ev.tata.cars/tigor/ev.html", "wikidata": null },
+    { "brand": "Tata", "model": "Punch EV", "url": "https://ev.tata.cars/punch/ev.html", "wikidata": null },
+    { "brand": "Tata", "model": "Nexon EV", "url": "https://ev.tata.cars/nexon/ev.html", "wikidata": null },
+    { "brand": "Tata", "model": "Curvv EV", "url": "https://ev.tata.cars/curvv/ev.html", "wikidata": "Q135100202" },
+    { "brand": "Tata", "model": "Harrier EV", "url": "https://ev.tata.cars/harrier/ev/overview.html", "wikidata": "Q134984673" },
+    { "brand": "Tata", "model": "Sierra EV", "url": "https://ev.tata.cars/sierra/ev.html", "wikidata": "Q141298557" },
+    { "brand": "Mahindra", "model": "BE 6", "url": "https://www.mahindraelectricsuv.com/esuv/MBE6.html", "wikidata": "Q134780679" },
+    { "brand": "Mahindra", "model": "XEV 9e", "url": "https://www.mahindraelectricsuv.com/esuv/MXV9.html", "wikidata": "Q134984719" },
+    { "brand": "Mahindra", "model": "XEV 9S", "url": "https://www.mahindraelectricsuv.com/esuv/xev-9s/XEV9.html", "wikidata": "Q137756367" },
+    { "brand": "MG", "model": "Windsor EV", "url": "https://www.mgmotor.co.in/vehicles/windsor-ev-electric-car-in-india", "wikidata": null },
+    { "brand": "MG", "model": "Comet EV", "url": "https://www.mgmotor.co.in/vehicles/comet-ev-electric-car-in-india", "wikidata": null },
+    { "brand": "MG", "model": "ZS EV", "url": "https://www.mgmotor.co.in/vehicles/mgzsev-electric-car-in-india", "wikidata": "Q71140662" },
+    { "brand": "MG", "model": "Cyberster", "url": "https://www.mgselect.co.in/cyberster", "wikidata": "Q106551050" },
+    { "brand": "MG", "model": "M9", "url": "https://www.mgselect.co.in/m9", "wikidata": null },
+    { "brand": "Hyundai", "model": "Creta Electric", "url": "https://www.hyundai.com/in/en/find-a-car/creta-electric/highlights", "wikidata": null },
+    { "brand": "Hyundai", "model": "Ioniq 5", "url": "https://www.hyundai.com/in/en/find-a-car/ioniq-5/highlights", "wikidata": "Q99342695" },
+    { "brand": "Kia", "model": "EV6", "url": "https://www.kia.com/in/our-vehicles/ev6/showroom.html", "wikidata": "Q105975708" },
+    { "brand": "Kia", "model": "EV9", "url": "https://www.kia.com/in/our-vehicles/ev9/showroom.html", "wikidata": "Q110114350" },
+    { "brand": "Kia", "model": "Carens Clavis EV", "url": "https://www.kia.com/in/our-vehicles/carens-clavis-ev/showroom.html", "wikidata": null },
+    { "brand": "BYD", "model": "Atto 3", "url": "https://bydautoindia.com/bydatto3", "wikidata": "Q108894190" },
+    { "brand": "BYD", "model": "eMAX 7", "url": "https://bydautoindia.com/bydemax7", "wikidata": null },
+    { "brand": "BYD", "model": "Seal", "url": "https://bydautoindia.com/bydseal", "wikidata": "Q114414285" },
+    { "brand": "Maruti Suzuki", "model": "e Vitara", "url": "https://www.nexaexperience.com/e-vitara", "wikidata": "Q130899798" },
+    { "brand": "Toyota", "model": "Urban Cruiser Ebella", "url": "https://www.toyotabharat.com/showroom/urbancruiser-ebella/", "wikidata": null },
+    { "brand": "Citroën", "model": "eC3", "url": "https://www.citroen.in/models/new-e-c3.html", "wikidata": null },
+    { "brand": "Porsche", "model": "Macan Electric", "url": "https://www.porsche.com/middle-east/_india_/models/macan/macan-electric-models/macan-electric/", "wikidata": "Q124377483" },
+    { "brand": "Porsche", "model": "Taycan", "url": "https://www.porsche.com/middle-east/_india_/models/taycan/", "wikidata": "Q56307011" }
+  ],
+  "not_listed": {
+    "why": "Manufacturer site refused or did not answer our polite fetch on 2026-12-18; their EV models are not seeded until the site can be read.",
+    "sites": [
+      { "brand": "Tesla", "host": "www.tesla.com", "result": "403 Forbidden (robots.txt and page)" },
+      { "brand": "Mercedes-Benz", "host": "www.mercedes-benz.co.in", "result": "403 Forbidden" },
+      { "brand": "Audi", "host": "www.audi.in", "result": "403 Forbidden" },
+      { "brand": "Volvo", "host": "www.volvocars.com/in", "result": "403 Forbidden" },
+      { "brand": "VinFast", "host": "vinfastauto.in", "result": "403 Forbidden" },
+      { "brand": "BMW", "host": "www.bmw.in", "result": "no answer within 60 s, twice" },
+      { "brand": "MINI", "host": "www.mini.in", "result": "no answer within 60 s, twice" }
+    ],
+    "unverified": [
+      { "brand": "BYD", "model": "Sealion 7", "why": "not in bydautoindia.com's sitemap; the site answers 200 for any path, so the model URL could not be confirmed" }
+    ]
+  }
+}
