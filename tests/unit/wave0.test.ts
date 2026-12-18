@@ -308,3 +308,29 @@ describe('batching per stage', () => {
 });
 
 export type { DiscoveredItem };
+
+/* ── extract replies are checked fact by fact ────────────────────────────── */
+
+import { parseExtractReply } from '@/pipeline/schemas';
+
+describe('extract reply parsing', () => {
+  it('drops a malformed fact and keeps the rest (first wave 0 run: 3 of 42 bad)', () => {
+    const text = JSON.stringify({ entities: [
+      { entity_id: 117, facts: [
+        { doc_id: 4, type: 'price', key: 'entry_fee_indian', value: 'Indian entry fee is 50 rupees', quote: '50/-' },
+        { doc_id: 4, type: 'opening_hours', value: 'Open from sunrise', quote: 'Visiting hours: 30 Minutes before Sunrise' },
+        { doc_id: 4, type: 'history', key: 'built_year', value: 'Built in 1632', quote: 'It was built in 1632.' },
+      ] },
+      { entity_id: 139, facts: [{ doc_id: 9, type: 'history', key: 'opened_year', value: 'Opened in 1921', quote: 'The memorial opened in 1921.' }] },
+    ] });
+    const { reply, dropped } = parseExtractReply(`Here it is:\n${text}`);
+    expect(dropped).toBe(2);
+    expect(reply.entities.map((e) => e.facts.length)).toEqual([1, 1]);
+    expect(reply.entities[0]!.facts[0]!.key).toBe('built_year');
+  });
+
+  it('a broken envelope still fails the whole reply', () => {
+    expect(() => parseExtractReply('{"entities":[]}')).toThrow(/schema/);
+    expect(() => parseExtractReply('{"entities":[{"facts":[]}]}')).toThrow(/schema/);
+  });
+});

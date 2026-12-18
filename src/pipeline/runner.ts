@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import pg from 'pg';
 import { dueJobs, enqueue, failJob, LLM_STAGES, markWaiting, planRequests, releaseWaiting, type JobRow, type Q, type Stage } from './jobs.ts';
 import { loadPrompt, MODEL, type Purpose } from './prompts.ts';
-import { ExtractReply, JudgeReply, parseReply, WriteReply } from './schemas.ts';
+import { JudgeReply, parseExtractReply, parseReply, WriteReply } from './schemas.ts';
 import {
   applyExtract, applyJudge, applyWrite, buildExtractInput, buildJudgeInput, buildWriteInput, CODE_HANDLERS, type StageCtx,
 } from './stages.ts';
@@ -84,7 +84,10 @@ export async function ingestReplies(ctx: StageCtx, work = WORK): Promise<{ inges
     for (const job of jobs) {
       try {
         if (bad) throw new Error(`CLI call failed (exit ${r.exit_status}): ${(r.error || r.result || '').slice(0, 300)}`);
-        if (r.purpose === 'extract') await applyExtract(ctx, job, parseReply(ExtractReply, r.result!), r.model, r.prompt_version);
+        if (r.purpose === 'extract') {
+          const { reply, dropped } = parseExtractReply(r.result!);
+          await applyExtract(ctx, job, reply, r.model, r.prompt_version, dropped);
+        }
         else if (r.purpose === 'write') await applyWrite(ctx, job, parseReply(WriteReply, r.result!), r.model, r.prompt_version);
         else await applyJudge(ctx, job, parseReply(JudgeReply, r.result!));
         ingested++;

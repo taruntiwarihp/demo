@@ -227,7 +227,9 @@ export async function buildExtractInput(q: Q, jobs: JobRow[]) {
   return { entities };
 }
 
-export async function applyExtract(ctx: StageCtx, job: JobRow, reply: ExtractReply, model: string, promptVersion: string): Promise<void> {
+export async function applyExtract(
+  ctx: StageCtx, job: JobRow, reply: ExtractReply, model: string, promptVersion: string, malformedInReply = 0,
+): Promise<void> {
   const { q } = ctx;
   const item = reply.entities.find((x) => x.entity_id === job.target_id);
   if (!item) { await failJob(q, job.id, 'the reply has no entry for this entity'); return; }
@@ -245,7 +247,7 @@ export async function applyExtract(ctx: StageCtx, job: JobRow, reply: ExtractRep
   const cands = await q<{ id: number; value_norm: string }>(
     'SELECT id, value_norm FROM fact_candidates WHERE entity_id = $1 ORDER BY id', [job.target_id]);
   const next = await enqueue(q, { targetId: job.target_id, stage: 'verify', input: cands, runId: ctx.runId });
-  await finishJob(q, job.id, { added, dropped, next: next.id });
+  await finishJob(q, job.id, { added, dropped, malformedInReply, next: next.id });
 }
 
 /* ── verify (code) ───────────────────────────────────────────────────────── */

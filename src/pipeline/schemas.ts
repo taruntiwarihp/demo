@@ -6,19 +6,56 @@ import { z } from 'zod';
 
 const ref = z.string().regex(/^[fc]\d+$/, 'fact refs look like f12 or c40');
 
+export const ExtractFact = z.object({
+  doc_id: z.number().int().positive(),
+  type: z.string().min(1).max(32),
+  key: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  value: z.string().min(1).max(200),
+  quote: z.string().min(8).max(600),
+});
+
 export const ExtractReply = z.object({
   entities: z.array(z.object({
     entity_id: z.number().int().positive(),
-    facts: z.array(z.object({
-      doc_id: z.number().int().positive(),
-      type: z.string().min(1).max(32),
-      key: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
-      value: z.string().min(1).max(200),
-      quote: z.string().min(8).max(600),
-    })).max(40),
+    facts: z.array(ExtractFact).max(40),
   })).min(1),
 });
 export type ExtractReply = z.infer<typeof ExtractReply>;
+
+/** The envelope is strict; single facts are checked one by one (below). */
+const ExtractEnvelope = z.object({
+  entities: z.array(z.object({
+    entity_id: z.number().int().positive(),
+    facts: z.array(z.unknown()),
+  })).min(1),
+});
+
+/**
+ * Extract replies are checked fact by fact: a batched call carries 30–45
+ * claims for three entries, and one claim with a missing key or a 4-character
+ * quote must not throw the other forty away (seen in the first wave 0 run,
+ * 2026-12-18: 3 of 42 facts were malformed and the whole call was lost).
+ * A malformed fact is dropped and counted; every kept fact still goes
+ * through the code verifier (quote in the document, numbers in the quote).
+ */
+export function parseExtractReply(text: string): { reply: ExtractReply; dropped: number } {
+  const env = ExtractEnvelope.safeParse(extractJson(text));
+  if (!env.success) {
+    const first = env.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`reply failed the schema: ${first}`);
+  }
+  let dropped = 0;
+  const entities = env.data.entities.map((e) => {
+    const facts: z.infer<typeof ExtractFact>[] = [];
+    for (const f of e.facts) {
+      const r = ExtractFact.safeParse(f);
+      if (r.success && facts.length < 40) facts.push(r.data);
+      else dropped++;
+    }
+    return { entity_id: e.entity_id, facts };
+  });
+  return { reply: { entities }, dropped };
+}
 
 export const WriteReply = z.object({
   entities: z.array(z.object({
