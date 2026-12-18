@@ -148,3 +148,50 @@ only under a live city.
 - Cities with fewer than 8 discovered places (e.g. Rishikesh, Jaisalmer,
   Bikaner, Pushkar, Mount Abu, Aurangabad) need food or culture entries from
   another source before they can be published.
+
+## Phase 4 wave 1: UAE, Thailand, Singapore, Vietnam (2026-12-18)
+
+**Targets.** `data/wave1.json`: 14 cities in the owner's order (Dubai, Abu
+Dhabi, Sharjah; Bangkok, Phuket, Chiang Mai, Pattaya, Krabi; Singapore; Hanoi,
+Ho Chi Minh City, Da Nang, Hoi An, Ha Long), matched by `geonamesId`. All 14
+are in cities15000; none was skipped.
+
+**Discovery.** `npx tsx --conditions=react-server scripts/discover-places.ts --file data/wave1.json [--dry]`.
+Same code as wave 0. The file's `"wave": 1` adds `WAVE1_EXTRA_CLASSES`
+(pagodas, old towns, observation towers, bridges, fountains, aquariums, theme
+parks, bays, islands, caves, malls) AFTER the India list, leaves out shipwrecks
+and office buildings, skips the city's own island ("Singapore Island") and
+keeps at most 4 entries of one type per city. India discovery is unchanged.
+First run: 145 `research` drafts; a second run creates none.
+
+**Images.** `npm run images:fetch -- --wave1`, then `images:localize` and
+`images:shrink`, as for wave 0. Searches name the country instead of India.
+
+**Facts: research and Wikidata only.** Outside India the collector fetches no
+official site (`officialFetchAllowed` in `stages.ts`): Wikipedia and
+Wikivoyage text (research only, never copied) plus Wikidata claims, under the
+same `PIPELINE_RESEARCH_FACTS=1` policy. So no price or opening hours reach a
+wave 1 page (they need high confidence). G1 also fails any rupee amount (₹,
+Rs, INR, "rupees") on a page outside India.
+
+**Night run.** `pickTargets` keeps its tiers and its fairness across cities,
+and inside each tier interleaves India and the rest about 2 : 1
+(`PIPELINE_INDIA_RATIO`, default 2): India, India, abroad … With the cron's 9
+entries that is 6 India and 3 abroad while India has drafts left. The cron line
+and its caps are unchanged.
+
+**URLs.** A published city or entry outside India lives at
+`/{country}/{region}/{city}` and `/{country}/{region}/{city}/{category}/{slug}`
+(`lib/routes.ts`: the country is the last argument, India the default, so every
+India URL is unchanged). The India pages and the `[country]` routes render the
+same components (`src/components/guide/`). A draft city stays a noindex place
+card. A country page lists its published cities but stays noindex and out of
+the sitemap until `lib/country-publish.ts` passes: 8 sourced facts and 3
+published cities. Only 4 of the 8 facts have a source today (GeoNames:
+capital, currency, languages, time zone), so no wave 1 country can be indexed
+yet. Plug and voltage, driving side, best seasons and the visa link need a
+sourced store first.
+
+**Admin.** /admin/cities lists waves 0 and 1 with a country filter; /admin/queue
+filters by country and city. The city publish rule (`lib/city-publish.ts`) is
+the same in every country.

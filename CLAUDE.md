@@ -249,6 +249,18 @@ pipeline (owner research policy `PIPELINE_RESEARCH_FACTS=1`) → /admin/queue �
 /admin/cities publishes a new city once `src/lib/city-publish.ts` passes.
 Details and what is left: `docs/PIPELINE.md`, last section.
 
+## Phase 4 wave 1 (UAE, Thailand, Singapore, Vietnam, 2026-12-18)
+
+`data/wave1.json` (14 cities) → `discover-places.ts --file data/wave1.json` →
+`images:fetch -- --wave1` → the same night pipeline (India first, about 2 : 1;
+research text and Wikidata only abroad, no rupee amounts) → the same queue and
+city rule. Guide URLs abroad are `/{country}/{region}/{city}/…`, built by
+`lib/routes.ts` with the country as the LAST argument (India is the default,
+so India URLs never change). Every guide read in `lib/queries.ts` takes a
+country (default India): a region or city slug is unique only inside its
+country. Country pages stay noindex until `lib/country-publish.ts` passes.
+Details: `docs/PIPELINE.md`, wave 1 section.
+
 ## State of play
 
 Local is complete and verified: 84 pre-rendered pages, 8 cities, 32 entries,

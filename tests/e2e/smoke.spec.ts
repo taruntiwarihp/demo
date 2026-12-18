@@ -335,3 +335,60 @@ test('wave 0 drafts stay out of the public site', async ({ request }, info) => {
   const draft = await request.get('/india/uttar-pradesh/agra/places/taj-mahal');
   expect(draft.status()).toBe(404);
 });
+
+/**
+ * Phase 4 wave 1 (UAE, Thailand, Singapore, Vietnam). Discovered places are
+ * drafts: no guide URL of theirs answers, search never sends anyone there, the
+ * city stays a noindex place card and the country stays out of the sitemap.
+ */
+const WAVE1_DRAFTS = [
+  '/thailand/bangkok/bangkok/places/grand-palace',
+  '/united-arab-emirates/dubai/dubai/places/burj-khalifa',
+  '/singapore/singapore/singapore/places/gardens-by-the-bay',
+  '/vietnam/hanoi/hanoi/places/hoan-kiem-lake',
+];
+
+test('a draft entry outside India is never public', async ({ request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'request-only; once per run');
+  for (const path of WAVE1_DRAFTS) {
+    expect((await request.get(path)).status(), path).toBe(404);
+    // Its category listing does not exist while the city is a draft.
+    expect((await request.get(path.replace(/\/[^/]+$/, ''))).status(), path).toBe(404);
+  }
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  for (const p of ['/thailand', '/united-arab-emirates', '/singapore', '/vietnam']) {
+    expect(sitemapLocs(sitemap).map((u) => new URL(u).pathname).some((x) => x === p || x.startsWith(`${p}/`)), p).toBe(false);
+  }
+  for (const p of ['/thailand', '/thailand/bangkok/bangkok', '/united-arab-emirates/dubai/dubai', '/vietnam/hanoi/hanoi']) {
+    const res = await request.get(p);
+    expect(res.status(), p).toBe(200);
+    const html = await res.text();
+    expect(html, `${p} robots`).toMatch(/<meta name="robots" content="noindex, follow"/);
+    // A place card shows gazetteer columns only: no draft's name or link leaks into it.
+    expect(html, p).not.toContain('grand-palace');
+    expect(html, p).not.toContain('Burj Khalifa');
+  }
+  // Search: the place name never resolves to a draft's page.
+  for (const q of ['grand palace', 'burj khalifa', 'gardens by the bay']) {
+    const r = await (await request.get(`/api/search?q=${encodeURIComponent(q)}`)).json();
+    expect(JSON.stringify(r), q).not.toMatch(/\/places\/(grand-palace|burj-khalifa|gardens-by-the-bay)/);
+  }
+  const s = await (await request.get('/api/suggest?q=burj')).json();
+  expect(JSON.stringify(s)).not.toContain('burj-khalifa');
+});
+
+test('an India guide page is unchanged by wave 1', async ({ page }) => {
+  const res = await page.goto('/india/rajasthan/jaipur');
+  expect(res?.status()).toBe(200);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/india\/rajasthan\/jaipur$/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index, follow');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jaipur');
+  // Breadcrumb: India › Rajasthan, linking to the same URLs as before.
+  await expect(page.locator('nav a[href="/india"]').first()).toHaveText('India');
+  await expect(page.locator('nav a[href="/india/rajasthan"]').first()).toBeVisible();
+  // The local-currency strip is for cities outside India only; rupee filters stay.
+  await expect(page.getByText('Local currency')).toHaveCount(0);
+  for (const href of await page.locator('a[href^="/india/rajasthan/jaipur/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
+    expect(href).toMatch(/^\/india\/rajasthan\/jaipur\/(places|food|culture|experiences)(\/[a-z0-9-]+)?$/);
+  }
+});
