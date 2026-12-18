@@ -9,6 +9,11 @@ import { useEffect, useState } from 'react';
  *
  * Sits under the sticky header: 60 px bar + 4 px ribbon on phones, 68 + 4 on
  * wider screens.
+ *
+ * No colour transition on the tabs, and an opaque bar: the active tab changes
+ * on scroll, and a 150 ms fade from ink to clear left a tab at 1.8:1 contrast
+ * for a few frames. The release's axe check caught it about 1 run in 4.
+ * Tabs are 44 px tall (touch target).
  */
 export function InPageTabs({
   label,
@@ -50,16 +55,16 @@ export function InPageTabs({
   return (
     <nav
       aria-label={label}
-      className="wg-no-print sticky top-[64px] z-30 border-b border-line bg-canvas/[0.94] backdrop-blur-[12px] md:top-[72px]"
+      className="wg-no-print sticky top-[64px] z-30 border-b border-line bg-canvas md:top-[72px]"
     >
-      <ul className="wg-shell flex gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
+      <ul className="wg-shell flex gap-1 overflow-x-auto py-1.5 [scrollbar-width:none]">
         {shown.map((i) => (
           <li key={i.id} className="flex-none">
             <a
               href={`#${i.id}`}
               aria-current={active === i.id ? 'location' : undefined}
-              className={`inline-flex h-9 items-center rounded-full px-3.5 text-[14px] font-medium transition-colors ${
-                active === i.id ? 'bg-ink text-canvas' : 'text-ink-soft hover:bg-sunk'
+              className={`inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium ${
+                active === i.id ? 'bg-ink text-canvas' : 'text-ink hover:bg-sunk'
               }`}
             >
               {i.label}
