@@ -24,7 +24,7 @@ export function EntityCard({
   return (
     <article className="wg-card wg-card-hover group flex h-full flex-col overflow-hidden">
       <Link href={href} className="flex h-full flex-col focus-visible:outline-offset-[-2px]">
-        <div className="relative aspect-[4/3] w-full">
+        <div className="wg-media relative aspect-[4/3] w-full">
           <SmartImage
             image={entity.image}
             alt={entity.name}
@@ -33,13 +33,13 @@ export function EntityCard({
             priority={priority}
             className="size-full"
           />
-          <span className="wg-eyebrow absolute left-3 top-3 rounded-full bg-canvas/[0.94] px-2.5 py-1 text-accent-700 backdrop-blur-sm">
+          <span className="wg-eyebrow absolute left-3 top-3 rounded-[var(--radius-chip)] bg-canvas/[0.95] px-2 py-1 text-accent-700 shadow-sm">
             {entity.typeLabel}
           </span>
         </div>
 
-        <div className="flex flex-1 flex-col gap-3 p-5">
-          <h3 className="font-display text-[21px] font-semibold leading-tight tracking-[-0.015em] md:text-[22px]">
+        <div className="flex flex-1 flex-col gap-2.5 p-5">
+          <h3 className="font-display text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] md:text-[21px]">
             {entity.name}
           </h3>
 
@@ -84,8 +84,8 @@ export function CityCard({ city, priority = false }: { city: CityCardData; prior
 
   return (
     <article className="wg-card wg-card-hover h-full overflow-hidden">
-      <Link href={href} className="flex h-full flex-col">
-        <div className="relative aspect-[4/3] w-full">
+      <Link href={href} className="flex h-full flex-col focus-visible:outline-offset-[-2px]">
+        <div className="wg-media relative aspect-[4/3] w-full">
           <SmartImage
             image={city.image}
             alt={city.name}
@@ -95,14 +95,17 @@ export function CityCard({ city, priority = false }: { city: CityCardData; prior
             className="size-full"
           />
         </div>
-        <div className="flex flex-1 flex-col gap-2 p-5">
-          <h3 className="font-display text-[21px] font-semibold tracking-[-0.015em]">{city.name}</h3>
+        <div className="flex flex-1 flex-col gap-1 p-4 md:p-5">
+          <h3 className="font-display text-[19px] font-semibold leading-tight tracking-[-0.015em] md:text-[21px]">
+            {city.name}
+          </h3>
           <p className="text-[13px] text-ink-soft">{city.regionLabel}</p>
           {pills.length > 0 && (
-            <ul className="mt-auto flex flex-wrap gap-2 pt-2">
+            <ul className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-3 text-[12px] font-medium text-ink-soft">
               {pills.map(([cat, n]) => (
-                <li key={cat}>
-                  <CountPill category={cat} n={n} />
+                <li key={cat} className="flex items-center gap-1.5">
+                  <CountDot category={cat} />
+                  {n} {cat}
                 </li>
               ))}
             </ul>
@@ -113,21 +116,18 @@ export function CityCard({ city, priority = false }: { city: CityCardData; prior
   );
 }
 
-/** Count pills keep their own category colour even off a category page — this
+/** Count dots keep their own category colour even off a category page — this
  *  is the one place colour is allowed to disagree with the page accent, because
- *  it is labelling a category, not the page. */
-function CountPill({ category, n }: { category: Category; n: number }) {
+ *  it is labelling a category, not the page. The text beside it carries the
+ *  meaning; the dot is a quiet key. */
+function CountDot({ category }: { category: Category }) {
   const styles: Record<string, string> = {
-    places: 'bg-fact-teal-bg text-fact-teal-fg border-fact-teal-bd',
-    food: 'bg-fact-red-bg text-fact-red-fg border-fact-red-bd',
-    culture: 'bg-fact-violet-bg text-fact-violet-fg border-fact-violet-bd',
-    experiences: 'bg-fact-amber-bg text-fact-amber-fg border-fact-amber-bd',
+    places: 'bg-fact-teal-fg',
+    food: 'bg-fact-red-fg',
+    culture: 'bg-fact-violet-fg',
+    experiences: 'bg-fact-amber-fg',
   };
-  return (
-    <span className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold ${styles[category]}`}>
-      {n} {category}
-    </span>
-  );
+  return <span aria-hidden className={`size-1.5 flex-none rounded-full ${styles[category]}`} />;
 }
 
 /** Horizontal rail item — "Also in Rajasthan", "If you liked this". */
@@ -135,8 +135,8 @@ export function RailCard({ entity }: { entity: EntityCardData }) {
   const href = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug);
   return (
     <article className="wg-card wg-card-hover w-[240px] overflow-hidden sm:w-[268px]">
-      <Link href={href} className="block">
-        <div className="relative aspect-[4/3] w-full">
+      <Link href={href} className="block focus-visible:outline-offset-[-2px]">
+        <div className="wg-media relative aspect-[4/3] w-full">
           <SmartImage
             image={entity.image}
             alt={entity.name}

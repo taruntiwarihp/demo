@@ -30,7 +30,12 @@
   --color-line: #eadfcf;
   --color-brand: #ff8a1f;
   --color-brand-deep: #b24a00;
-  --color-link: #4f46e5;
+  /* Deep teal: on-palette (it is the places accent family), 6.1:1 on canvas.
+     Was indigo, which belonged to no other surface on the site. */
+  --color-link: #0f6b62;
+  --color-line-strong: #dccbb4;
+  --color-ink-faint: #8a7d70; /* decoration only (icons, rules) — not body text */
+  --color-night: #15110d;     /* dark bands: hero overlays, footer strip */
   --color-verified: #4d7c0f;
   --color-warn: #b45309;
   --color-muted: #766a5d; /* ≥4.5:1 on sunk, canvas and surface (axe, 2026-12-16) */
@@ -60,15 +65,37 @@
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
 
-  --radius-plate: 20px;
-  --radius-inner: 16px;
+  /* Radius (roadmap §12): small for inputs and chips, medium for cards,
+     large only for sheets. Plate/inner keep their names for existing code. */
+  --radius-chip: 8px;
+  --radius-card: 14px;
+  --radius-sheet: 20px;
+  --radius-plate: 16px;
+  --radius-inner: 12px;
 
-  /* Exactly two shadows exist. A third would dilute the elevation language. */
-  --shadow-card: 0 1px 2px rgb(26 20 16 / 0.04), 0 8px 24px -8px rgb(26 20 16 / 0.1);
-  --shadow-lift: 0 2px 4px rgb(26 20 16 / 0.06), 0 16px 40px -12px rgb(26 20 16 / 0.18);
+  /* Two elevation levels: resting card and overlay. Hairlines do the rest. */
+  --shadow-card: 0 1px 2px rgb(26 20 16 / 0.04), 0 4px 16px -8px rgb(26 20 16 / 0.08);
+  --shadow-lift: 0 2px 6px rgb(26 20 16 / 0.06), 0 18px 40px -16px rgb(26 20 16 / 0.2);
   --shadow-search: 0 2px 4px rgb(26 20 16 / 0.06), 0 16px 40px -12px rgb(26 20 16 / 0.38);
 
   --breakpoint-xs: 26rem;
+
+  /* Type scale (roadmap §12: 12/14/16/18/22/28/36/48/56). Display sizes are
+     for Fraunces headings; use them as text-d1 … text-d4. */
+  --text-d1: 3.5rem;
+  --text-d1--line-height: 1.04;
+  --text-d1--letter-spacing: -0.03em;
+  --text-d2: 2.25rem;
+  --text-d2--line-height: 1.1;
+  --text-d2--letter-spacing: -0.025em;
+  --text-d3: 1.75rem;
+  --text-d3--line-height: 1.15;
+  --text-d3--letter-spacing: -0.02em;
+  --text-d4: 1.375rem;
+  --text-d4--line-height: 1.2;
+  --text-d4--letter-spacing: -0.015em;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ── accent themes ───────────────────────────────────────────────────────── */
@@ -169,9 +196,10 @@
     text-decoration: none;
   }
 
-  /* Focus is a product feature on a keyboard-heavy search UI. Never removed. */
+  /* Focus is a product feature on a keyboard-heavy search UI. Never removed.
+     Deep orange, not the fill orange: a ring must clear 3:1 on the canvas. */
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-brand-deep);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -202,21 +230,32 @@
     }
   }
 
-  /* The ambient signal of which category you are in. */
+  /* The ambient signal of which category you are in: a quiet 2px line. */
   .wg-ribbon {
-    height: 4px;
-    background: linear-gradient(90deg, var(--accent-500), var(--accent-50));
+    height: 2px;
+    background: var(--accent-500);
   }
 
-  /* 40x3 bar under every section heading. */
+  /* Short accent bar under a section heading. */
   .wg-rule::after {
     content: '';
     display: block;
-    width: 40px;
-    height: 3px;
-    margin-top: 14px;
+    width: 28px;
+    height: 2px;
+    margin-top: 12px;
     border-radius: 2px;
     background: var(--accent-500);
+  }
+
+  /* Vertical rhythm between home/landing sections. */
+  .wg-section {
+    padding-block: 56px;
+  }
+
+  @media (min-width: 768px) {
+    .wg-section {
+      padding-block: 88px;
+    }
   }
 
   .wg-eyebrow {
@@ -238,8 +277,8 @@
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(60% 70% at 15% 20%, rgb(var(--accent-rgb) / 0.24), transparent 70%),
-      radial-gradient(50% 60% at 85% 10%, rgb(var(--accent-rgb) / 0.18), transparent 65%);
+      radial-gradient(60% 70% at 15% 20%, rgb(var(--accent-rgb) / 0.14), transparent 70%),
+      radial-gradient(50% 60% at 85% 10%, rgb(var(--accent-rgb) / 0.1), transparent 65%);
   }
 
   .wg-scrim {
@@ -268,15 +307,96 @@
     border-radius: var(--radius-plate);
     box-shadow: var(--shadow-card);
     transition:
-      transform 150ms ease,
-      box-shadow 150ms ease;
+      border-color 200ms var(--ease-out-soft),
+      box-shadow 200ms var(--ease-out-soft);
   }
 
+  /* Image frame inside a card: clips the hover zoom. */
+  .wg-media {
+    overflow: hidden; /* no position here: callers set it (CLAUDE.md rule 2) */
+  }
+
+  .wg-media img {
+    transition: transform 240ms var(--ease-out-soft);
+  }
+
+  /* Roadmap §12: no lift. The border firms up and the photo eases in 3%. */
   @media (hover: hover) {
     .wg-card-hover:hover {
-      transform: translateY(-4px);
+      border-color: var(--color-line-strong);
       box-shadow: var(--shadow-lift);
     }
+
+    .wg-card-hover:hover .wg-media img {
+      transform: scale(1.03);
+    }
+  }
+
+  /* ── buttons ──
+     .wg-btn + one of -primary (ink), -accent (brand fill), -secondary
+     (outline), -ghost. 44px tall: a full touch target everywhere. */
+  .wg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 20px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .wg-btn-primary {
+    background: var(--color-ink);
+    color: var(--color-canvas);
+  }
+
+  .wg-btn-primary:hover {
+    background: #3a2f26;
+  }
+
+  .wg-btn-accent {
+    background: var(--accent-500);
+    color: var(--color-ink);
+  }
+
+  .wg-btn-accent:hover {
+    background: color-mix(in srgb, var(--accent-500) 88%, black);
+  }
+
+  .wg-btn-secondary {
+    background: var(--color-surface);
+    border-color: var(--color-line-strong);
+    color: var(--color-ink);
+  }
+
+  .wg-btn-secondary:hover {
+    border-color: var(--color-ink);
+  }
+
+  .wg-btn-ghost {
+    color: var(--color-ink);
+  }
+
+  .wg-btn-ghost:hover {
+    background: var(--color-sunk);
+  }
+
+  /* Small uppercase label with the accent colour, above a section title. */
+  .wg-kicker {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-700);
   }
 
   .wg-chip {
@@ -288,11 +408,19 @@
     border-radius: 999px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
+    min-height: 36px;
     padding: 7px 14px;
     font-size: 13px;
     font-weight: 500;
     line-height: 1;
     transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  /* Touch screens: chips are full 44px targets. */
+  @media (pointer: coarse) {
+    .wg-chip {
+      min-height: 44px;
+    }
   }
 
   /* Rails keep their horizontal scroll on every breakpoint, and snap so a
