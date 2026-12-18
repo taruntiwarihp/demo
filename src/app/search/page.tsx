@@ -113,7 +113,7 @@ export default async function SearchPage({ searchParams }: Props) {
           <ul className="flex flex-wrap gap-2.5">
             {cities.map((c) => (
               <li key={c.id}>
-                <Link href={routes.city(c.stateSlug, c.slug)} className="wg-chip hover:border-accent-500">
+                <Link href={routes.city(c.stateSlug, c.slug, c.countrySlug)} className="wg-chip hover:border-accent-500">
                   {c.name}
                   <span className="text-muted">{c.regionLabel}</span>
                 </Link>

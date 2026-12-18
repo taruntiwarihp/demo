@@ -7,6 +7,7 @@ import {
 import type { Category } from '@/lib/routes';
 import { FACT_TYPES, type FactTypeKey } from '@/lib/facts';
 import { distanceMetres } from '@/lib/format';
+import { countryGate } from '@/lib/country-publish';
 
 /* ===========================================================================
    The three rendering rules from the plan are enforced here, once, so no page
@@ -21,6 +22,14 @@ import { distanceMetres } from '@/lib/format';
    =========================================================================== */
 
 const PUBLISHED = sql`'published'`;
+
+/**
+ * Country scoping (Phase 4 wave 1). A region or city slug is unique only inside
+ * its country ("bangkok" is a Thai province and could be an Indian one), so
+ * every read behind a guide page names its country. The default is India, so
+ * every India page reads exactly what it read before wave 1.
+ */
+export const INDIA = 'india';
 
 /** Clause: this image is legally renderable. */
 const imageCleared = isNotNull(images.clearedAt);
@@ -67,6 +76,7 @@ export interface EntityCard {
   citySlug: string;
   cityName: string;
   stateSlug: string;
+  countrySlug: string;
   lastVerifiedAt: Date | null;
   sourceCount: number;
   image: ImageRef | null;
@@ -103,7 +113,7 @@ function toImageRef(
 
 /* ── geography ───────────────────────────────────────────────────────────── */
 
-export async function getPublishedStates() {
+export async function getPublishedStates(country: string = INDIA) {
   return db
     .select({
       id: states.id,
@@ -118,11 +128,12 @@ export async function getPublishedStates() {
       )`,
     })
     .from(states)
-    .where(eq(states.state, 'published'))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(eq(states.state, 'published'), eq(countries.slug, country)))
     .orderBy(desc(states.sortWeight), asc(states.name));
 }
 
-export async function getStateBySlug(slug: string) {
+export async function getStateBySlug(slug: string, country: string = INDIA) {
   const [row] = await db
     .select({
       id: states.id,
@@ -132,10 +143,11 @@ export async function getStateBySlug(slug: string) {
       blurb: states.blurb,
       bestSeason: states.bestSeason,
       countryName: countries.name,
+      countrySlug: countries.slug,
     })
     .from(states)
     .innerJoin(countries, eq(countries.id, states.countryId))
-    .where(and(eq(states.slug, slug), eq(states.state, 'published')))
+    .where(and(eq(states.slug, slug), eq(states.state, 'published'), eq(countries.slug, country)))
     .limit(1);
   return row ?? null;
 }
@@ -145,6 +157,7 @@ export interface CityCard {
   slug: string;
   name: string;
   stateSlug: string;
+  countrySlug: string;
   regionLabel: string;
   blurb: string | null;
   counts: Record<Category, number>;
@@ -196,8 +209,8 @@ async function cityHeroes(cityIds: number[]): Promise<Map<number, ImageRef>> {
   return out;
 }
 
-export async function getCities(opts: { stateId?: number; featuredOnly?: boolean; limit?: number } = {}) {
-  const where = [eq(cities.state, 'published')];
+export async function getCities(opts: { stateId?: number; featuredOnly?: boolean; limit?: number; country?: string } = {}) {
+  const where = [eq(cities.state, 'published'), eq(countries.slug, opts.country ?? INDIA)];
   if (opts.stateId) where.push(eq(cities.stateId, opts.stateId));
   if (opts.featuredOnly) where.push(eq(cities.featured, true));
 
@@ -208,10 +221,12 @@ export async function getCities(opts: { stateId?: number; featuredOnly?: boolean
       name: cities.name,
       blurb: cities.blurb,
       stateSlug: states.slug,
+      countrySlug: countries.slug,
       regionLabel: sql<string>`COALESCE(${states.regionLabel}, ${states.name})`,
     })
     .from(cities)
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(and(...where))
     .orderBy(desc(cities.sortWeight), asc(cities.name))
     .limit(opts.limit ?? 100);
@@ -226,7 +241,7 @@ export async function getCities(opts: { stateId?: number; featuredOnly?: boolean
   }));
 }
 
-export async function getCity(stateSlug: string, citySlug: string) {
+export async function getCity(stateSlug: string, citySlug: string, country: string = INDIA) {
   const [row] = await db
     .select({
       id: cities.id,
@@ -243,10 +258,16 @@ export async function getCity(stateSlug: string, citySlug: string) {
       stateName: states.name,
       regionLabel: sql<string>`COALESCE(${states.regionLabel}, ${states.name})`,
       updatedAt: cities.updatedAt,
+      countrySlug: countries.slug,
+      countryName: countries.name,
+      timezone: cities.timezone,
+      currencyCode: countries.currencyCode,
+      currencyName: countries.currencyName,
     })
     .from(cities)
     .innerJoin(states, eq(states.id, cities.stateId))
-    .where(and(eq(cities.slug, citySlug), eq(states.slug, stateSlug), eq(cities.state, 'published')))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(eq(cities.slug, citySlug), eq(states.slug, stateSlug), eq(cities.state, 'published'), eq(countries.slug, country)))
     .limit(1);
 
   if (!row) return null;
@@ -274,8 +295,11 @@ export async function getEntityCards(opts: {
   excludeId?: number;
   limit?: number;
   offset?: number;
+  /** Only entries of this country (the related rail of a page stays in its country). */
+  country?: string;
 }): Promise<EntityCard[]> {
   const where = [eq(entities.state, 'published')];
+  if (opts.country) where.push(eq(countries.slug, opts.country));
   if (opts.cityId) where.push(eq(entities.cityId, opts.cityId));
   if (opts.stateId) where.push(eq(entities.stateId, opts.stateId));
   if (opts.category) where.push(eq(entities.category, opts.category));
@@ -294,6 +318,7 @@ export async function getEntityCards(opts: {
       citySlug: cities.slug,
       cityName: cities.name,
       stateSlug: states.slug,
+      countrySlug: countries.slug,
       sourceCount: sql<number>`(
         SELECT COUNT(*)::int FROM ${entitySources} WHERE ${entitySources.entityId} = ${entities.id}
       )`,
@@ -301,6 +326,7 @@ export async function getEntityCards(opts: {
     .from(entities)
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .$dynamic();
 
   const rows = opts.themeId
@@ -336,6 +362,7 @@ export interface MapPoint {
   typeLabel: string;
   citySlug: string;
   stateSlug: string;
+  countrySlug: string;
   lat: number;
   lon: number;
 }
@@ -350,12 +377,14 @@ export async function getMapPoints(opts: { cityId: number; limit?: number }): Pr
       typeLabel: entities.typeLabel,
       citySlug: cities.slug,
       stateSlug: states.slug,
+      countrySlug: countries.slug,
       lat: entities.lat,
       lon: entities.lon,
     })
     .from(entities)
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(
       and(
         eq(entities.state, 'published'),
@@ -433,7 +462,7 @@ async function getCardImagesFor(entityIds: number[]): Promise<Map<number, ImageR
 
 /* ── entity page ─────────────────────────────────────────────────────────── */
 
-export async function getEntity(stateSlug: string, citySlug: string, category: Category, slug: string) {
+export async function getEntity(stateSlug: string, citySlug: string, category: Category, slug: string, country: string = INDIA) {
   const [row] = await db
     .select({
       e: entities,
@@ -443,16 +472,21 @@ export async function getEntity(stateSlug: string, citySlug: string, category: C
       stateSlug: states.slug,
       stateName: states.name,
       regionLabel: sql<string>`COALESCE(${states.regionLabel}, ${states.name})`,
+      countrySlug: countries.slug,
+      countryName: countries.name,
+      countryIso2: countries.iso2,
     })
     .from(entities)
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(
       and(
         eq(entities.slug, slug),
         eq(entities.category, category),
         eq(cities.slug, citySlug),
         eq(states.slug, stateSlug),
+        eq(countries.slug, country),
         eq(entities.state, 'published'),
       ),
     )
@@ -486,7 +520,7 @@ export async function getEntity(stateSlug: string, citySlug: string, category: C
       .orderBy(asc(entityImages.sortWeight)),
     getCardImagesFor([id]).then((m) => m.get(id) ?? null),
     getNearby(id),
-    getEntityCards({ category, excludeId: id, limit: 6 }),
+    getEntityCards({ category, excludeId: id, limit: 6, country: row.countrySlug }),
   ]);
 
   return {
@@ -498,6 +532,9 @@ export async function getEntity(stateSlug: string, citySlug: string, category: C
     stateSlug: row.stateSlug,
     stateName: row.stateName,
     regionLabel: row.regionLabel,
+    countrySlug: row.countrySlug,
+    countryName: row.countryName,
+    countryIso2: row.countryIso2,
     facts: factList,
     blocks,
     faqs: faqList,
@@ -520,12 +557,14 @@ async function getNearby(entityId: number) {
       category: entities.category,
       citySlug: cities.slug,
       stateSlug: states.slug,
+      countrySlug: countries.slug,
       distanceM: entityRelations.distanceM,
     })
     .from(entityRelations)
     .innerJoin(entities, eq(entities.id, entityRelations.toId))
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(
       and(
         eq(entityRelations.fromId, entityId),
@@ -596,12 +635,14 @@ export async function getRecentlyVerified(limit = 5) {
       citySlug: cities.slug,
       cityName: cities.name,
       stateSlug: states.slug,
+      countrySlug: countries.slug,
       note: facts.editorialNote,
     })
     .from(facts)
     .innerJoin(entities, eq(entities.id, facts.entityId))
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(and(eq(entities.state, 'published'), ne(facts.confidence, 'low')))
     .orderBy(desc(facts.verifiedAt))
     .limit(limit);
@@ -623,12 +664,14 @@ export async function getRecentlyVerified(limit = 5) {
 export async function getAllPublishedPaths() {
   const [cityRows, entityRows, themeRows, stateRows] = await Promise.all([
     db
-      .select({ stateSlug: states.slug, citySlug: cities.slug, updatedAt: cities.updatedAt })
+      .select({ countrySlug: countries.slug, stateSlug: states.slug, citySlug: cities.slug, updatedAt: cities.updatedAt })
       .from(cities)
       .innerJoin(states, eq(states.id, cities.stateId))
+      .innerJoin(countries, eq(countries.id, states.countryId))
       .where(eq(cities.state, 'published')),
     db
       .select({
+        countrySlug: countries.slug,
         stateSlug: states.slug,
         citySlug: cities.slug,
         category: entities.category,
@@ -638,10 +681,15 @@ export async function getAllPublishedPaths() {
       .from(entities)
       .innerJoin(cities, eq(cities.id, entities.cityId))
       .innerJoin(states, eq(states.id, cities.stateId))
+      .innerJoin(countries, eq(countries.id, states.countryId))
       // A place is only listed under a live city (wave 0: approved places wait for their city).
       .where(and(eq(entities.state, 'published'), eq(cities.state, 'published'))),
     db.select({ slug: themes.slug }).from(themes).where(eq(themes.published, true)),
-    db.select({ slug: states.slug }).from(states).where(eq(states.state, 'published')),
+    db
+      .select({ slug: states.slug, countrySlug: countries.slug })
+      .from(states)
+      .innerJoin(countries, eq(countries.id, states.countryId))
+      .where(eq(states.state, 'published')),
   ]);
   return { cityRows, entityRows, themeRows, stateRows };
 }
@@ -922,7 +970,12 @@ async function capitalOf(countryId: number) {
   return row ?? null;
 }
 
-/** /{country} for a country with no published content. */
+/**
+ * /{country} outside India. A country with no published city is a place card;
+ * one with published cities lists them too (`guides`). Either way the page is
+ * indexable only when the §6 gate passes (lib/country-publish.ts): until then
+ * it is noindex and out of the sitemap. India has its own page at /india.
+ */
 export async function getCountryStub(slug: string) {
   const [country] = await db
     .select({
@@ -932,7 +985,7 @@ export async function getCountryStub(slug: string) {
     .from(countries)
     .where(eq(countries.slug, slug))
     .limit(1);
-  if (!country || country.covered) return null;
+  if (!country || slug === INDIA) return null;
 
   const [regions, topCities, capital] = await Promise.all([
     db
@@ -950,7 +1003,36 @@ export async function getCountryStub(slug: string) {
     capitalOf(country.id),
   ]);
   const near = await nearestCovered(capital?.lat ?? topCities[0]?.lat ?? null, capital?.lon ?? topCities[0]?.lon ?? null);
-  return { country, regions: regions.filter((r) => r.cityCount > 0), topCities, capital, near };
+  const guides = country.covered ? await getCities({ country: slug, limit: 48 }) : [];
+  const gate = countryGate({
+    capital: country.capital, currencyCode: country.currencyCode, languages: country.languages,
+    timezone: capital?.timezone ?? null, publishedCities: guides.length,
+  });
+  return {
+    country, regions: regions.filter((r) => r.cityCount > 0), topCities, capital,
+    near: near.filter((n) => n.countrySlug !== slug), guides, gate,
+  };
+}
+
+/** Countries outside India whose page passes the §6 gate: the sitemap lists only these. */
+export async function getIndexableCountries(): Promise<{ slug: string }[]> {
+  const rows = await db
+    .select({
+      slug: countries.slug,
+      capital: countries.capital,
+      currencyCode: countries.currencyCode,
+      languages: countries.languages,
+      n: sql<number>`COUNT(${cities.id})::int`,
+      tz: sql<string | null>`MAX(CASE WHEN ${cities.featureCode} = 'PPLC' THEN ${cities.timezone} END)`,
+    })
+    .from(countries)
+    .innerJoin(states, eq(states.countryId, countries.id))
+    .innerJoin(cities, and(eq(cities.stateId, states.id), eq(cities.state, 'published')))
+    .where(ne(countries.slug, INDIA))
+    .groupBy(countries.id);
+  return rows
+    .filter((r) => countryGate({ capital: r.capital, currencyCode: r.currencyCode, languages: r.languages, timezone: r.tz, publishedCities: r.n }).indexable)
+    .map((r) => ({ slug: r.slug }));
 }
 
 /** /{country}/{region} for a region with no published content. */

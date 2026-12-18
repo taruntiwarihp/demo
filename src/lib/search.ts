@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { cities, entities, queryRoutes, searchLog, states } from '@/db/schema';
+import { cities, countries, entities, queryRoutes, searchLog, states } from '@/db/schema';
 import { isSmokeRequest } from '@/lib/client-ip';
 import { normaliseQuery } from '@/lib/format';
 import { placeRemainder } from '@/lib/place-words';
@@ -63,6 +63,7 @@ interface GazCity {
   slug: string;
   name: string;
   stateSlug: string;
+  countrySlug: string;
   aliases: string[];
   neighbourhoods: string[];
 }
@@ -75,6 +76,7 @@ interface GazEntity {
   category: Category;
   citySlug: string;
   stateSlug: string;
+  countrySlug: string;
   popularity: number;
 }
 
@@ -104,11 +106,13 @@ async function gazetteer(): Promise<Gazetteer> {
         slug: cities.slug,
         name: cities.name,
         stateSlug: states.slug,
+        countrySlug: countries.slug,
         aliases: cities.aliases,
         neighbourhoods: cities.neighbourhoods,
       })
       .from(cities)
       .innerJoin(states, eq(states.id, cities.stateId))
+      .innerJoin(countries, eq(countries.id, states.countryId))
       .where(eq(cities.state, 'published')),
 
     // Entity names go in the gazetteer too. Someone typing "amer fort" wants
@@ -123,11 +127,13 @@ async function gazetteer(): Promise<Gazetteer> {
         category: entities.category,
         citySlug: cities.slug,
         stateSlug: states.slug,
+        countrySlug: countries.slug,
         popularity: entities.popularity,
       })
       .from(entities)
       .innerJoin(cities, eq(cities.id, entities.cityId))
       .innerJoin(states, eq(states.id, cities.stateId))
+      .innerJoin(countries, eq(countries.id, states.countryId))
       .where(eq(entities.state, 'published')),
   ]);
 
@@ -312,7 +318,7 @@ export async function resolveQuery(raw: string): Promise<SearchResult> {
     };
     return finish(
       raw, q, 1, 'gazetteer', intent,
-      routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug),
+      routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug),
       false, started,
     );
   }
@@ -326,8 +332,8 @@ export async function resolveQuery(raw: string): Promise<SearchResult> {
       categorySlug: category, filters,
     };
     const destination = category
-      ? routes.category(city.stateSlug, city.slug, category)
-      : routes.city(city.stateSlug, city.slug);
+      ? routes.category(city.stateSlug, city.slug, category, city.countrySlug)
+      : routes.city(city.stateSlug, city.slug, city.countrySlug);
     return finish(raw, q, 1, 'gazetteer', intent, destination, false, started);
   }
 
@@ -460,22 +466,24 @@ async function fuzzyMatch(q: string): Promise<Hit | null> {
     kind: string;
     city_slug: string;
     state_slug: string;
+    country_slug: string;
     category: string | null;
     slug: string | null;
     city_id: number;
     score: number;
   }>(sql`
-    SELECT 'city' AS kind, c.slug AS city_slug, s.slug AS state_slug,
+    SELECT 'city' AS kind, c.slug AS city_slug, s.slug AS state_slug, co.slug AS country_slug,
            NULL::text AS category, NULL::text AS slug, c.id AS city_id,
            similarity(c.name, ${q}) AS score
-      FROM cities c JOIN states s ON s.id = c.state_id
+      FROM cities c JOIN states s ON s.id = c.state_id JOIN countries co ON co.id = s.country_id
      WHERE c.state = 'published' AND similarity(c.name, ${q}) > 0.4
      UNION ALL
-    SELECT 'entity', c.slug, s.slug, e.category::text, e.slug, c.id,
+    SELECT 'entity', c.slug, s.slug, co.slug, e.category::text, e.slug, c.id,
            similarity(e.name, ${q}) AS score
       FROM entities e
       JOIN cities c ON c.id = e.city_id
       JOIN states s ON s.id = c.state_id
+      JOIN countries co ON co.id = s.country_id
      WHERE e.state = 'published' AND similarity(e.name, ${q}) > 0.4
      ORDER BY score DESC
      LIMIT 1
@@ -491,8 +499,8 @@ async function fuzzyMatch(q: string): Promise<Hit | null> {
     category: (hit.category as Category | null) ?? null,
     destination:
       hit.kind === 'entity' && hit.slug && hit.category
-        ? routes.entity(hit.state_slug, hit.city_slug, hit.category as Category, hit.slug)
-        : routes.city(hit.state_slug, hit.city_slug),
+        ? routes.entity(hit.state_slug, hit.city_slug, hit.category as Category, hit.slug, hit.country_slug)
+        : routes.city(hit.state_slug, hit.city_slug, hit.country_slug),
   };
 }
 
@@ -500,15 +508,17 @@ async function fullTextMatch(q: string): Promise<Hit | null> {
   const rows = await db.execute<{
     city_slug: string;
     state_slug: string;
+    country_slug: string;
     category: string;
     slug: string;
     city_id: number;
   }>(sql`
-    SELECT c.slug AS city_slug, s.slug AS state_slug, e.category::text AS category,
+    SELECT c.slug AS city_slug, s.slug AS state_slug, co.slug AS country_slug, e.category::text AS category,
            e.slug, c.id AS city_id
       FROM entities e
       JOIN cities c ON c.id = e.city_id
       JOIN states s ON s.id = c.state_id
+      JOIN countries co ON co.id = s.country_id
      WHERE e.state = 'published'
        AND to_tsvector('english', e.name || ' ' || COALESCE(e.blurb,'') || ' ' || COALESCE(e.answer,''))
            @@ plainto_tsquery('english', ${q})
@@ -524,7 +534,7 @@ async function fullTextMatch(q: string): Promise<Hit | null> {
     citySlug: hit.city_slug,
     stateSlug: hit.state_slug,
     category: hit.category as Category,
-    destination: routes.entity(hit.state_slug, hit.city_slug, hit.category as Category, hit.slug),
+    destination: routes.entity(hit.state_slug, hit.city_slug, hit.category as Category, hit.slug, hit.country_slug),
   };
 }
 
@@ -572,9 +582,9 @@ function worldDestination(r: WorldRow, category: Category | null): WorldHit {
     return { ...hit, destination: routes.region(r.country_slug, r.region_slug!) };
   }
   // A covered city with a category word goes straight to that category page.
-  // Category pages exist only for published cities, and only under India.
-  if (category && r.city_state === 'published' && r.country_slug === 'india') {
-    return { ...hit, destination: routes.category(r.region_slug!, r.city_slug, category) };
+  // Category pages exist only for published cities (any country since wave 1).
+  if (category && r.city_state === 'published') {
+    return { ...hit, destination: routes.category(r.region_slug!, r.city_slug, category, r.country_slug) };
   }
   return { ...hit, destination: routes.place(r.country_slug, r.region_slug!, r.city_slug) };
 }
@@ -711,7 +721,7 @@ export async function suggest(raw: string): Promise<SuggestResponse> {
       id: `city-${c.id}`,
       name: c.name,
       meta: c.stateSlug.replace(/-/g, ' '),
-      path: routes.city(c.stateSlug, c.slug),
+      path: routes.city(c.stateSlug, c.slug, c.countrySlug),
       icon: '◎',
       kind: 'place' as const,
     }));
@@ -737,7 +747,7 @@ export async function suggest(raw: string): Promise<SuggestResponse> {
           id: `cat-${category}-${city.slug}`,
           name: `${category === 'food' ? 'Food' : category === 'places' ? 'Places' : category} in ${city.name}`,
           meta: 'canonical route',
-          path: routes.category(city.stateSlug, city.slug, category),
+          path: routes.category(city.stateSlug, city.slug, category, city.countrySlug),
           icon: category === 'food' ? '🍽' : '⛰',
           kind: 'category' as const,
         }]
@@ -753,10 +763,12 @@ export async function suggest(raw: string): Promise<SuggestResponse> {
       citySlug: cities.slug,
       cityName: cities.name,
       stateSlug: states.slug,
+      countrySlug: countries.slug,
     })
     .from(entities)
     .innerJoin(cities, eq(cities.id, entities.cityId))
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(and(eq(entities.state, 'published'), sql`LOWER(${entities.name}) LIKE ${like}`))
     .orderBy(desc(entities.popularity))
     .limit(4);
@@ -768,7 +780,7 @@ export async function suggest(raw: string): Promise<SuggestResponse> {
       id: `e-${e.id}`,
       name: e.name,
       meta: `${e.typeLabel} · ${e.cityName}`,
-      path: routes.entity(e.stateSlug, e.citySlug, e.category as Category, e.slug),
+      path: routes.entity(e.stateSlug, e.citySlug, e.category as Category, e.slug, e.countrySlug),
       icon: '◆',
       kind: 'entity' as const,
     })),

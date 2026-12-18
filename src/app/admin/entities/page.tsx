@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { cities, entities, entityImages, facts, images, states } from '@/db/schema';
+import { cities, countries, entities, entityImages, facts, images, states } from '@/db/schema';
 import { getSession } from '@/lib/auth';
 import { routes, type Category } from '@/lib/routes';
 import { formatDate } from '@/lib/format';
@@ -40,6 +40,7 @@ export default async function EntitiesPage({ searchParams }: Props) {
         cityName: cities.name,
         citySlug: cities.slug,
         stateSlug: states.slug,
+        countrySlug: countries.slug,
         factCount: sql<number>`(SELECT COUNT(*)::int FROM ${facts} WHERE ${facts.entityId} = ${entities.id})`,
         expiredCount: sql<number>`(
           SELECT COUNT(*)::int FROM ${facts}
@@ -53,6 +54,7 @@ export default async function EntitiesPage({ searchParams }: Props) {
       .from(entities)
       .leftJoin(cities, eq(cities.id, entities.cityId))
       .leftJoin(states, eq(states.id, cities.stateId))
+      .leftJoin(countries, eq(countries.id, states.countryId))
       .where(filters.length ? and(...filters) : undefined)
       .orderBy(desc(entities.updatedAt))
       .limit(200),
@@ -164,7 +166,7 @@ export default async function EntitiesPage({ searchParams }: Props) {
                 <Td>
                   {r.state === 'published' && r.stateSlug && r.citySlug && (
                     <Link
-                      href={routes.entity(r.stateSlug, r.citySlug, r.category as Category, r.slug)}
+                      href={routes.entity(r.stateSlug, r.citySlug, r.category as Category, r.slug, r.countrySlug ?? 'india')}
                       target="_blank"
                       className="whitespace-nowrap text-[12px] text-link underline underline-offset-2"
                     >

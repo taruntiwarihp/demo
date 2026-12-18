@@ -26,13 +26,16 @@ export function FilteredGrid({
   entities,
   category,
   initialFilter,
+  rupeeFilters = true,
 }: {
   entities: EntityCardData[];
   category: Category;
   /** The resolver can arrive with a filter already parsed from the query. */
   initialFilter?: string;
+  /** False outside India: no "Under ₹300" chip on a page priced in another currency. */
+  rupeeFilters?: boolean;
 }) {
-  const filters = useMemo(() => buildFilters(entities, category), [entities, category]);
+  const filters = useMemo(() => buildFilters(entities, category, rupeeFilters), [entities, category, rupeeFilters]);
   const [active, setActive] = useState(
     initialFilter && filters.some((f) => f.id === initialFilter) ? initialFilter : 'all',
   );
@@ -106,7 +109,7 @@ export function FilteredGrid({
  * does not show a Cafés chip that returns nothing. That is the difference
  * between a filter bar that feels curated and one that feels broken.
  */
-function buildFilters(entities: EntityCardData[], category: Category): Filter[] {
+function buildFilters(entities: EntityCardData[], category: Category, rupeeFilters = true): Filter[] {
   const out: Filter[] = [{ id: 'all', label: 'Everything', test: () => true }];
 
   const types = new Map<string, string>();
@@ -118,7 +121,7 @@ function buildFilters(entities: EntityCardData[], category: Category): Filter[] 
     out.push({ id: key, label: pluralLabel(label), test: (e) => e.typeKey === key });
   }
 
-  if (category === 'food') {
+  if (category === 'food' && rupeeFilters) {
     const hasCheap = entities.some((e) => priceOf(e) != null && priceOf(e)! <= 300);
     if (hasCheap) {
       out.push({

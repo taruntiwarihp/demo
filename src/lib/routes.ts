@@ -74,15 +74,33 @@ export function isCategory(v: string): v is Category {
   return (CATEGORIES as readonly string[]).includes(v);
 }
 
+/**
+ * First segment of a covered guide's URL. India is `/india`; any other
+ * country is its own slug (Phase 4 wave 1: /thailand/bangkok/bangkok/...).
+ * A reserved slug other than "india" can never be a country (the importer
+ * refuses them), so meeting one here is a bug, not a page.
+ */
+function countryRoot(country: string): string {
+  if (country !== 'india' && (isReservedSlug(country) || !/^[a-z0-9-]+$/.test(country))) {
+    throw new Error(`routes: "${country}" cannot be a country slug`);
+  }
+  return `/${country}`;
+}
+
+/**
+ * The guide builders take the country LAST with India as the default, so
+ * every India call site (and every India URL) is unchanged: for India,
+ * routes.city(s, c) === '/india/' + s + '/' + c exactly as before wave 1.
+ */
 export const routes = {
   home: () => '/',
   india: () => '/india',
-  state: (state: string) => `/india/${state}`,
-  city: (state: string, city: string) => `/india/${state}/${city}`,
-  category: (state: string, city: string, category: Category) =>
-    `/india/${state}/${city}/${category}`,
-  entity: (state: string, city: string, category: Category, slug: string) =>
-    `/india/${state}/${city}/${category}/${slug}`,
+  state: (state: string, country = 'india') => `${countryRoot(country)}/${state}`,
+  city: (state: string, city: string, country = 'india') => `${countryRoot(country)}/${state}/${city}`,
+  category: (state: string, city: string, category: Category, country = 'india') =>
+    `${countryRoot(country)}/${state}/${city}/${category}`,
+  entity: (state: string, city: string, category: Category, slug: string, country = 'india') =>
+    `${countryRoot(country)}/${state}/${city}/${category}/${slug}`,
   world: () => '/world',
   /** Any country. India's is the existing /india. */
   country: (country: string) => `/${country}`,
@@ -118,10 +136,12 @@ export interface PathParts {
   citySlug: string;
   category: Category;
   slug: string;
+  /** Absent = India. */
+  countrySlug?: string;
 }
 
 export function entityPath(p: PathParts): string {
-  return routes.entity(p.stateSlug, p.citySlug, p.category, p.slug);
+  return routes.entity(p.stateSlug, p.citySlug, p.category, p.slug, p.countrySlug ?? 'india');
 }
 
 export function absoluteUrl(path: string, base: string): string {

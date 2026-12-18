@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  cities, contentBlocks, entities, entityImages, entitySources, facts, faqs, images, sources, states,
+  cities, contentBlocks, countries, entities, entityImages, entitySources, facts, faqs, images, sources, states,
 } from '@/db/schema';
 import { getSession } from '@/lib/auth';
 import { routes, type Category } from '@/lib/routes';
@@ -46,10 +46,12 @@ export default async function EntityEditorPage({ params }: Props) {
       cityName: cities.name,
       citySlug: cities.slug,
       stateSlug: states.slug,
+      countrySlug: countries.slug,
     })
     .from(entities)
     .leftJoin(cities, eq(cities.id, entities.cityId))
     .leftJoin(states, eq(states.id, cities.stateId))
+    .leftJoin(countries, eq(countries.id, states.countryId))
     .where(eq(entities.id, id))
     .limit(1);
 
@@ -75,7 +77,7 @@ export default async function EntityEditorPage({ params }: Props) {
 
   const liveUrl =
     row.stateSlug && row.citySlug
-      ? routes.entity(row.stateSlug, row.citySlug, e.category as Category, e.slug)
+      ? routes.entity(row.stateSlug, row.citySlug, e.category as Category, e.slug, row.countrySlug ?? 'india')
       : null;
 
   return (

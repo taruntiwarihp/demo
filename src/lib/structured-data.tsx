@@ -61,7 +61,9 @@ export function breadcrumbLd(items: { label: string; href: string }[]) {
  * wrong, and Google is increasingly literal about this.
  */
 export function entityLd(entity: EntityDetail) {
-  const path = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug);
+  const path = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug);
+  const iso2 = entity.countryIso2 ?? 'IN';
+  const inIndia = entity.countrySlug === 'india';
   const price = entity.facts.find((f) => f.type === 'price');
   const hours = entity.facts.find((f) => f.type === 'opening_hours');
 
@@ -81,11 +83,11 @@ export function entityLd(entity: EntityDetail) {
       ...base,
       '@type': 'Restaurant',
       address: entity.address
-        ? { '@type': 'PostalAddress', streetAddress: entity.address, addressCountry: 'IN' }
+        ? { '@type': 'PostalAddress', streetAddress: entity.address, addressCountry: iso2 }
         : undefined,
       geo: entity.lat && entity.lon ? { '@type': 'GeoCoordinates', latitude: entity.lat, longitude: entity.lon } : undefined,
       openingHours: hours?.value,
-      servesCuisine: 'Indian',
+      servesCuisine: inIndia ? 'Indian' : undefined,
       priceRange: price?.value,
     };
   }
@@ -98,7 +100,7 @@ export function entityLd(entity: EntityDetail) {
     ...base,
     '@type': 'TouristAttraction',
     address: entity.address
-      ? { '@type': 'PostalAddress', streetAddress: entity.address, addressCountry: 'IN' }
+      ? { '@type': 'PostalAddress', streetAddress: entity.address, addressCountry: iso2 }
       : undefined,
     geo: entity.lat && entity.lon ? { '@type': 'GeoCoordinates', latitude: entity.lat, longitude: entity.lon } : undefined,
     openingHours: hours?.value,
@@ -119,15 +121,18 @@ export function faqLd(items: { question: string; answer: string }[]) {
   };
 }
 
-export function cityLd(city: { name: string; blurb: string | null; stateSlug: string; slug: string; lat: number | null; lon: number | null }) {
+export function cityLd(city: {
+  name: string; blurb: string | null; stateSlug: string; slug: string; lat: number | null; lon: number | null;
+  countrySlug?: string; countryName?: string;
+}) {
   return {
     '@context': 'https://schema.org',
     '@type': 'City',
     name: city.name,
     description: city.blurb ?? undefined,
-    url: abs(routes.city(city.stateSlug, city.slug)),
+    url: abs(routes.city(city.stateSlug, city.slug, city.countrySlug ?? 'india')),
     geo: city.lat && city.lon ? { '@type': 'GeoCoordinates', latitude: city.lat, longitude: city.lon } : undefined,
-    containedInPlace: { '@type': 'Country', name: 'India' },
+    containedInPlace: { '@type': 'Country', name: city.countryName ?? 'India' },
   };
 }
 

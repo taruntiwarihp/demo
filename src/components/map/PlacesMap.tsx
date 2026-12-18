@@ -142,7 +142,7 @@ export function PlacesMap({ points, label }: { points: MapPoint[]; label: string
             onMouseLeave={() => setActive((a) => (a === p.id ? null : a))}
           >
             <Link
-              href={routes.entity(p.stateSlug, p.citySlug, p.category, p.slug)}
+              href={routes.entity(p.stateSlug, p.citySlug, p.category, p.slug, p.countrySlug)}
               onFocus={() => setActive(p.id)}
               className={`flex h-full items-center gap-3 rounded-xl border p-3 transition-colors lg:border-transparent ${
                 active === p.id ? 'border-accent-500 bg-accent-50 lg:border-accent-500' : 'border-line hover:bg-sunk'

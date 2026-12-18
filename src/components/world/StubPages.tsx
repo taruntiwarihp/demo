@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { SiteFrame } from '@/components/SiteFrame';
 import { Breadcrumbs, SectionHeading, PillLink } from '@/components/primitives';
 import { WorldMap } from '@/components/map/WorldMap';
+import { CityCard } from '@/components/cards';
 import type { getCityStub, getCountryStub, getRegionStub, GeoPoint, nearestCovered } from '@/lib/queries';
 import { routes } from '@/lib/routes';
 import {
@@ -40,17 +41,19 @@ function StubHero({
   title,
   kind,
   lead,
+  status = 'not covered yet',
 }: {
   crumbs: { label: string; href?: string }[];
   title: string;
   kind: string;
   lead: string;
+  status?: string;
 }) {
   return (
     <section className="border-b border-line bg-accent-50/50">
       <div className="wg-shell py-10 md:py-14">
         <Breadcrumbs items={crumbs} />
-        <p className="wg-eyebrow mt-6 text-ink-soft">{kind} · not covered yet</p>
+        <p className="wg-eyebrow mt-6 text-ink-soft">{kind} · {status}</p>
         <h1 className="mt-2 font-display text-[34px] font-semibold tracking-[-0.02em] md:text-[46px]">{title}</h1>
         <p className="mt-4 max-w-[64ch] text-[16px] leading-relaxed text-ink-soft md:text-[18px]">{lead}</p>
       </div>
@@ -198,6 +201,17 @@ const worldCrumb = { label: 'World', href: routes.world() };
 /* ── country ─────────────────────────────────────────────────────────────── */
 
 export function countryStubMetadata(d: CountryStub): Metadata {
+  if (d.guides.length > 0) {
+    // Covered, but indexable only once the §6 gate passes (lib/country-publish.ts).
+    return {
+      ...stubMetadata(
+        `${d.country.name} travel guides — cities, places and food`,
+        `FactTrail guides in ${d.country.name}: ${d.guides.map((g) => g.name).join(', ')}. Capital, currency and languages from GeoNames.`,
+        routes.country(d.country.slug),
+      ),
+      robots: { index: d.gate.indexable, follow: true },
+    };
+  }
   return stubMetadata(
     `${d.country.name} — place card`,
     `${d.country.name}: capital, currency, languages and population from GeoNames. FactTrail does not cover ${d.country.name} yet.`,
@@ -231,9 +245,20 @@ export function CountryStubPage({ d }: { d: CountryStub }) {
         crumbs={[worldCrumb, { label: c.name }]}
         kind="Country"
         title={c.name}
-        lead={`We have not written about ${c.name} yet. Below is what the GeoNames gazetteer records — enough to place it — and the nearest guides we have published.`}
+        status={d.guides.length > 0 ? `${d.guides.length} ${d.guides.length === 1 ? 'guide' : 'guides'} so far` : undefined}
+        lead={d.guides.length > 0
+          ? `Our ${c.name} guides so far are below. The facts here come from the GeoNames gazetteer.`
+          : `We have not written about ${c.name} yet. Below is what the GeoNames gazetteer records — enough to place it — and the nearest guides we have published.`}
       />
       <div className="wg-shell py-12 md:py-14">
+        {d.guides.length > 0 && (
+          <section className="mb-12">
+            <SectionHeading title={`Our guides in ${c.name}`} />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {d.guides.map((g) => <CityCard key={g.id} city={g} />)}
+            </div>
+          </section>
+        )}
         <FactGrid facts={facts} sourceHref={geonamesUrl(c.geonamesId)} />
         <MapBlock points={points} label={c.name} />
         <PlaceLinks

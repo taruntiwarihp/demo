@@ -68,7 +68,7 @@ export default async function ThemePage({ params }: Props) {
           itemListLd(
             entities.map((e) => ({
               name: e.name,
-              url: routes.entity(e.stateSlug, e.citySlug, e.category, e.slug),
+              url: routes.entity(e.stateSlug, e.citySlug, e.category, e.slug, e.countrySlug),
             })),
           ),
         ]}

@@ -19,7 +19,7 @@ export function EntityCard({
   showFacts?: boolean;
   priority?: boolean;
 }) {
-  const href = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug);
+  const href = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug);
 
   return (
     <article className="wg-card wg-card-hover group flex h-full flex-col overflow-hidden">
@@ -73,7 +73,7 @@ export function EntityCard({
 }
 
 export function CityCard({ city, priority = false }: { city: CityCardData; priority?: boolean }) {
-  const href = routes.city(city.stateSlug, city.slug);
+  const href = routes.city(city.stateSlug, city.slug, city.countrySlug);
   const pills = (
     [
       ['places', city.counts.places],
@@ -132,7 +132,7 @@ function CountPill({ category, n }: { category: Category; n: number }) {
 
 /** Horizontal rail item — "Also in Rajasthan", "If you liked this". */
 export function RailCard({ entity }: { entity: EntityCardData }) {
-  const href = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug);
+  const href = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug);
   return (
     <article className="wg-card wg-card-hover w-[240px] overflow-hidden sm:w-[268px]">
       <Link href={href} className="block">

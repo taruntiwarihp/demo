@@ -105,7 +105,7 @@ export default async function HomePage() {
             eyebrow="Lagoon"
             title="Places"
             body="Forts, stepwells, bazaars and the hour to actually go."
-            href={cities[0] ? routes.category(cities[0].stateSlug, cities[0].slug, 'places') : routes.india()}
+            href={cities[0] ? routes.category(cities[0].stateSlug, cities[0].slug, 'places', cities[0].countrySlug) : routes.india()}
             gradient="linear-gradient(160deg,#E6FAF7,#0FB5A0 120%)"
             titleColor="#00806F"
             image={tileImages.places ?? null}
@@ -114,7 +114,7 @@ export default async function HomePage() {
             eyebrow="Chili"
             title="Food"
             body="Dishes, thalis and carts — with today’s price, not 2019’s."
-            href={cities[0] ? routes.category(cities[0].stateSlug, cities[0].slug, 'food') : routes.india()}
+            href={cities[0] ? routes.category(cities[0].stateSlug, cities[0].slug, 'food', cities[0].countrySlug) : routes.india()}
             gradient="linear-gradient(160deg,#FFEEE9,#FF5A36 120%)"
             titleColor="#C42B0C"
             image={tileImages.food ?? null}
@@ -202,7 +202,7 @@ export default async function HomePage() {
             {recent.map((r) => (
               <li key={r.factId}>
                 <Link
-                  href={routes.entity(r.stateSlug, r.citySlug, r.category, r.entitySlug)}
+                  href={routes.entity(r.stateSlug, r.citySlug, r.category, r.entitySlug, r.countrySlug)}
                   className="wg-card flex items-center gap-4 p-4 transition-colors hover:border-accent-500"
                 >
                   <span className="size-11 flex-none overflow-hidden rounded-xl">
