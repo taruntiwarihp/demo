@@ -1,18 +1,44 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import { reportError, type ReportState } from '@/app/actions/report';
 
 /**
  * "Spotted a mistake?" — a small form under the sources. Works without
  * JavaScript too (a server action is a plain form POST).
+ *
+ * It has the id `report-error`, so any "Report an error" link on the page can
+ * point here. A link carrying `data-report-fact` (the Verified facts card)
+ * also opens the form and starts the message with that fact. A link clicked
+ * inside an open popover closes the popover, so the form is not hidden under it.
  */
 export function ReportError({ path, entityId }: { path: string; entityId?: number }) {
   const [state, action, pending] = useActionState<ReportState, FormData>(reportError, null);
+  const box = useRef<HTMLDetailsElement>(null);
+  const text = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href^="#"]');
+      if (!a) return;
+      const pop = a.closest('[popover]') as HTMLElement | null;
+      if (pop && typeof pop.hidePopover === 'function') {
+        try { pop.hidePopover(); } catch { /* already closed */ }
+      }
+      if (a.getAttribute('href') !== '#report-error' || !box.current) return;
+      box.current.open = true;
+      const about = a.getAttribute('data-report-fact');
+      if (about && text.current && !text.current.value.trim()) text.current.value = `About "${about}": `;
+      requestAnimationFrame(() => text.current?.focus({ preventScroll: true }));
+    };
+    document.addEventListener('click', onClick);
+    if (window.location.hash === '#report-error' && box.current) box.current.open = true;
+    return () => document.removeEventListener('click', onClick);
+  }, []);
 
   return (
-    <details className="wg-card group p-5">
-      <summary className="cursor-pointer list-none text-[15px] font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+    <details ref={box} id="report-error" className="wg-card group scroll-mt-40 p-5">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center text-[15px] font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="mr-2 inline-block transition-transform group-open:rotate-90">›</span>
         Spotted a mistake?
       </summary>
@@ -35,13 +61,14 @@ export function ReportError({ path, entityId }: { path: string; entityId?: numbe
           <label className="flex flex-col gap-1.5 text-[14px] font-medium">
             What is wrong?
             <textarea
+              ref={text}
               name="message"
               required
               minLength={10}
               maxLength={2000}
               rows={4}
               className="rounded-xl border border-line bg-canvas p-3 text-[15px] font-normal"
-              placeholder="For example: the ticket price changed to ₹200 in November."
+              placeholder="For example: the opening hours changed in November."
             />
           </label>
           <label className="flex flex-col gap-1.5 text-[14px] font-medium">

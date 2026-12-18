@@ -2,19 +2,19 @@ import Link from 'next/link';
 import { ProseBody } from '@/components/ProseBody';
 import type { Metadata } from 'next';
 import { SiteFrame } from '@/components/SiteFrame';
-import { SmartImage } from '@/components/SmartImage';
-import { FactChipRow } from '@/components/FactChip';
+import { VerifiedFacts, type FactSourceRef } from '@/components/FactChip';
 import { Gallery } from '@/components/Gallery';
 import { Faq } from '@/components/Faq';
 import { SourceList } from '@/components/SourceList';
 import { AskPanel } from '@/components/ask/AskPanel';
 import { RailCard } from '@/components/cards';
-import { SectionHeading, HeroBreadcrumbs, VerifiedBadge } from '@/components/primitives';
+import { SectionHeading, Breadcrumbs } from '@/components/primitives';
+import { MiniMap, type MiniPin } from '@/components/map/MiniMap';
 import { AdSlot } from '@/components/AdSlot';
 import { SaveButton } from '@/components/SaveButton';
 import { ReportError } from '@/components/ReportError';
 import { JsonLd, breadcrumbLd, entityLd, faqLd } from '@/lib/structured-data';
-import { countVerifiedFacts, type EntityDetail } from '@/lib/queries';
+import { countVerifiedFacts, getMapPoints, getPublishedCorpus, type EntityDetail } from '@/lib/queries';
 import { CATEGORY_META, routes } from '@/lib/routes';
 import { formatDate, formatDistance, pluralise } from '@/lib/format';
 
@@ -39,9 +39,61 @@ export function entityGuideMetadata(entity: EntityDetail): Metadata {
 }
 
 export async function EntityGuide({ entity }: { entity: EntityDetail }) {
-  const verifiedCount = await countVerifiedFacts();
+  const [verifiedCount, corpus, cityPoints] = await Promise.all([
+    countVerifiedFacts(),
+    getPublishedCorpus(),
+    getMapPoints({ cityId: entity.cityId }),
+  ]);
   const meta = CATEGORY_META[entity.category];
   const faqItems = entity.faqs.map((f) => ({ id: f.id, question: f.question, answer: f.answer }));
+  const href = routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug);
+  const cityHref = routes.city(entity.stateSlug, entity.citySlug, entity.countrySlug);
+  const planHref = `/plan?d=${encodeURIComponent(entity.citySlug)}&i=${entity.category}`;
+
+  // Photographs: the lead (hero) image first, then the gallery, no repeats.
+  // Both lists come from the read layer, so only cleared images are here.
+  const photos = [entity.hero, ...entity.gallery].filter(
+    (img, i, all): img is NonNullable<typeof img> => !!img && all.findIndex((x) => x?.id === img.id) === i,
+  );
+
+  // Each fact's own source, as the corpus records it (fact_sources, else the
+  // entity's sources, best tier first). Numbered when it is on the page list.
+  const pageSourceNo = new Map(entity.sources.map((s, i) => [s.id, i + 1]));
+  const cEntity = corpus.entities.find((e) => e.id === entity.id);
+  const factSources: Record<number, FactSourceRef | undefined> = {};
+  // A fact without its own fact_sources rows inherits the entity's whole list;
+  // naming the first of those would credit a source that may not say it, so
+  // such a fact points at the page's numbered list instead.
+  const own = [...(cEntity?.sourceIds ?? [])].sort().join(',');
+  for (const f of entity.facts) {
+    const cf = cEntity?.facts.find((x) => x.id === f.id);
+    const ids = cf?.sourceIds ?? [];
+    if (ids.length > 1 && [...ids].sort().join(',') === own) continue;
+    const sid = ids.find((id) => pageSourceNo.has(id)) ?? ids[0];
+    const src = sid != null ? corpus.sources[sid] : undefined;
+    if (src) factSources[f.id] = { n: pageSourceNo.get(src.id) ?? null, title: src.title, url: src.url };
+  }
+
+  // Map: this place, then the nearby places that have coordinates.
+  const self = cityPoints.find((p) => p.id === entity.id);
+  const nearbyIds = new Set(entity.nearby.map((n) => n.id));
+  const pins: MiniPin[] = [
+    ...(self ? [self] : []),
+    ...entity.nearby.map((n) => cityPoints.find((p) => p.id === n.id)).filter((p): p is NonNullable<typeof p> => !!p && nearbyIds.has(p.id)),
+  ].map((p) => ({
+    name: p.name,
+    href: routes.entity(p.stateSlug, p.citySlug, p.category, p.slug, p.countrySlug),
+    lat: p.lat,
+    lon: p.lon,
+    category: p.category,
+  }));
+
+  const saveItem = {
+    href,
+    name: entity.name,
+    place: `${entity.cityName} · ${entity.typeLabel}`,
+    image: entity.hero ? `/_next/image?url=${encodeURIComponent(entity.hero.url)}&w=256&q=75` /* q must be in next.config images.qualities (default [75]) */ : undefined,
+  };
 
   return (
     <SiteFrame accent={entity.category} verifiedCount={verifiedCount}>
@@ -50,150 +102,148 @@ export async function EntityGuide({ entity }: { entity: EntityDetail }) {
           breadcrumbLd([
             { label: entity.countryName, href: routes.country(entity.countrySlug) },
             { label: entity.stateName, href: routes.state(entity.stateSlug, entity.countrySlug) },
-            { label: entity.cityName, href: routes.city(entity.stateSlug, entity.citySlug, entity.countrySlug) },
+            { label: entity.cityName, href: cityHref },
             { label: meta.label, href: routes.category(entity.stateSlug, entity.citySlug, entity.category, entity.countrySlug) },
-            {
-              label: entity.name,
-              href: routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug),
-            },
+            { label: entity.name, href },
           ]),
           entityLd(entity),
           faqLd(entity.faqs),
         ]}
       />
 
-      {/* ── hero ────────────────────────────────────────────────────────── */}
-      <section className="relative min-h-[380px] overflow-hidden md:min-h-[520px]">
-        <div className="absolute inset-0">
-          <SmartImage
-            image={entity.hero}
-            alt={entity.name}
-            placeholderLabel={`${entity.name} — hero photograph`}
-            sizes="100vw"
-            priority
-            duotone={false}
-            className="size-full"
-          />
-        </div>
-        <div
-          aria-hidden
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(60% 70% at 15% 20%, rgb(var(--accent-rgb) / 0.34), transparent 70%), radial-gradient(50% 60% at 85% 10%, rgb(var(--accent-rgb) / 0.25), transparent 65%)',
-          }}
+      {/* ── title ───────────────────────────────────────────────────────── */}
+      <header className="wg-shell pt-6 md:pt-8">
+        <Breadcrumbs
+          items={[
+            { label: entity.cityName, href: cityHref },
+            { label: meta.label, href: routes.category(entity.stateSlug, entity.citySlug, entity.category, entity.countrySlug) },
+            { label: entity.name },
+          ]}
         />
-        <div className="wg-scrim" aria-hidden />
-
-        <div className="wg-shell relative flex min-h-[380px] flex-col justify-end pb-10 pt-24 md:min-h-[520px] md:pb-14">
-          <HeroBreadcrumbs
-            items={[
-              { label: entity.cityName, href: routes.city(entity.stateSlug, entity.citySlug, entity.countrySlug) },
-              { label: meta.label, href: routes.category(entity.stateSlug, entity.citySlug, entity.category, entity.countrySlug) },
-              { label: entity.typeLabel },
-            ]}
-          />
-          <h1 className="mt-4 max-w-[20ch] font-display text-[34px] font-semibold leading-[1.05] tracking-[-0.02em] text-canvas md:text-[56px]">
-            {entity.name}
-          </h1>
-
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            {entity.lastVerifiedAt && (
-              <VerifiedBadge date={formatDate(entity.lastVerifiedAt)} sources={entity.sources.length} />
-            )}
-            {entity.address && <p className="text-[14px] text-canvas/80">{entity.address}</p>}
-            <SaveButton
-              item={{
-                href: routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug),
-                name: entity.name,
-                place: `${entity.cityName} · ${entity.typeLabel}`,
-                image: entity.hero ? `/_next/image?url=${encodeURIComponent(entity.hero.url)}&w=256&q=75` /* q must be in next.config images.qualities (default [75]) */ : undefined,
-              }}
-            />
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-ink-soft">
+              <span className="wg-eyebrow rounded-md border border-accent-500/40 bg-accent-50 px-2 py-1 text-accent-700">
+                {entity.typeLabel}
+              </span>
+              <span>
+                in{' '}
+                <Link href={cityHref} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+                  {entity.cityName}
+                </Link>
+                , {entity.regionLabel}
+              </span>
+            </p>
+            <h1 className="mt-3 max-w-[22ch] font-display text-[36px] font-semibold leading-[1.08] tracking-[-0.02em] text-ink md:text-[52px]">
+              {entity.name}
+            </h1>
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+              {entity.lastVerifiedAt && (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-verified">
+                  <span aria-hidden className="text-[9px]">●</span>
+                  Verified {formatDate(entity.lastVerifiedAt)}
+                </span>
+              )}
+              {entity.sources.length > 0 && (
+                <a href="#sources" className="text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink">
+                  {pluralise(entity.sources.length, 'source')}
+                </a>
+              )}
+              {entity.address && <span className="text-ink-soft">{entity.address}</span>}
+            </p>
+          </div>
+          <div className="hidden flex-none items-center gap-2 lg:flex">
+            <SaveButton tone="light" item={saveItem} />
+            <Link
+              href={planHref}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-sunk"
+            >
+              Plan a trip to {entity.cityName}
+            </Link>
           </div>
         </div>
-      </section>
 
-      {/* ── fact row ────────────────────────────────────────────────────── */}
-      {entity.facts.length > 0 && (
-        <section className="border-b border-line bg-surface">
-          <div className="wg-shell py-5">
-            <h2 className="sr-only">Verified facts</h2>
-            <FactChipRow facts={entity.facts} showTtl detail />
+        {/* Phones and tablets: the facts sit right under the title. */}
+        {entity.facts.length > 0 && (
+          <div className="mt-6 lg:hidden">
+            <VerifiedFacts facts={entity.facts} sources={factSources} variant="grid" />
           </div>
-        </section>
-      )}
+        )}
+      </header>
+
+      {/* ── photographs ─────────────────────────────────────────────────── */}
+      <div className="wg-shell mt-6 md:mt-8">
+        <Gallery images={photos} entityName={entity.name} variant="hero" />
+      </div>
 
       {/* ── body ────────────────────────────────────────────────────────── */}
-      <div className="wg-shell grid gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-14 lg:py-16">
+      <div className="wg-shell grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14 lg:py-14">
         <div className="min-w-0">
           {entity.answer && (
-            <div className="rounded-[var(--radius-inner)] border border-accent-500/25 bg-accent-50/60 p-5 md:p-6">
+            <div className="border-l-[3px] border-accent-500 pl-5 md:pl-6">
               <p className="wg-eyebrow text-accent-700">Short answer</p>
-              <p className="mt-2.5 max-w-[64ch] text-[17px] leading-[1.6] md:text-[19px]">{entity.answer}</p>
+              <p className="mt-2 max-w-[62ch] font-display text-[19px] leading-[1.55] text-ink md:text-[22px]">{entity.answer}</p>
             </div>
           )}
 
           {entity.blocks.map((block, i) => (
-            <section key={block.id} className="mt-10">
-              <h2 className="wg-rule font-display text-[24px] font-semibold tracking-[-0.015em] md:text-[27px]">
-                {block.heading}
-              </h2>
-              <ProseBody body={block.bodyMd} className="mt-5" />
+            <section key={block.id} className="mt-12 max-w-[68ch]">
+              <h2 className="font-display text-[24px] font-semibold tracking-[-0.015em] md:text-[28px]">{block.heading}</h2>
+              <ProseBody body={block.bodyMd} className="mt-4" />
               {/* One ad, after the first section — never above the fold. */}
               {i === 0 && entity.blocks.length > 1 && <AdSlot name="in-article" />}
             </section>
           ))}
 
-          <section className="mt-12">
-            <SectionHeading title="Photographs" as="h2" />
-            <Gallery images={entity.gallery} entityName={entity.name} />
-          </section>
+          {(pins.length > 0 || entity.nearby.length > 0) && (
+            <section aria-labelledby="nearby-heading" className="mt-14">
+              <SectionHeading title={<span id="nearby-heading">Where it is, and what is near</span>} as="h2" />
+              {pins.length > 0 && (
+                <MiniMap pins={pins} label={`${entity.name} and nearby places`} height={300} />
+              )}
+              {entity.nearby.length > 0 && (
+                <ol className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {entity.nearby.map((n) => (
+                    <li key={n.id}>
+                      <Link
+                        href={routes.entity(n.stateSlug, n.citySlug, n.category as never, n.slug, n.countrySlug)}
+                        className="flex min-h-12 items-center gap-3 rounded-[var(--radius-inner)] border border-line bg-surface px-4 py-2.5 text-[15px] hover:border-line-strong hover:bg-sunk"
+                      >
+                        <span className="min-w-0 flex-1 truncate font-medium">{n.name}</span>
+                        <span className="wg-mono flex-none text-muted">{formatDistance(n.distanceM)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
 
           {faqItems.length > 0 && (
-            <section className="mt-12">
+            <section className="mt-14">
               <SectionHeading title="Questions people ask" as="h2" />
               <Faq items={faqItems} />
             </section>
           )}
+
+          <div className="mt-14 flex flex-col gap-4">
+            <SourceList sources={entity.sources} />
+            <ReportError path={href} entityId={entity.id} />
+          </div>
         </div>
 
-        {/* ── sidebar ───────────────────────────────────────────────────── */}
+        {/* ── rail ──────────────────────────────────────────────────────── */}
         <aside className="flex flex-col gap-5 lg:sticky lg:top-[96px] lg:self-start">
+          {entity.facts.length > 0 && (
+            <div className="hidden lg:block">
+              <VerifiedFacts facts={entity.facts} sources={factSources} variant="card" />
+            </div>
+          )}
           <AskPanel
             ctx={`e:${entity.id}`}
             subject={entity.name}
             suggestions={[`When is ${entity.name} open?`, `How long do I need at ${entity.name}?`, `What is near ${entity.name}?`]}
           />
-          <SourceList sources={entity.sources} />
-          <ReportError path={routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug)} entityId={entity.id} />
-
-          {entity.nearby.length > 0 && (
-            <section aria-labelledby="nearby-heading" className="wg-card p-5">
-              <h2 id="nearby-heading" className="wg-eyebrow text-muted">
-                Nearby
-              </h2>
-              <ul className="mt-3 flex flex-col gap-2.5">
-                {entity.nearby.map((n) => (
-                  <li key={n.id}>
-                    <Link
-                      href={routes.entity(n.stateSlug, n.citySlug, n.category as never, n.slug, n.countrySlug)}
-                      className="flex items-center gap-2.5 text-[14px] transition-colors hover:text-accent-700"
-                    >
-                      <span
-                        aria-hidden
-                        className="size-2 flex-none rounded-full"
-                        style={{ background: n.category === 'food' ? '#FF5A36' : '#0FB5A0' }}
-                      />
-                      <span className="min-w-0 flex-1 truncate">{n.name}</span>
-                      <span className="wg-mono flex-none text-muted">{formatDistance(n.distanceM)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
           <AdSlot name="sidebar" className="hidden lg:block" />
         </aside>
       </div>
@@ -217,6 +267,20 @@ export async function EntityGuide({ entity }: { entity: EntityDetail }) {
           </div>
         </section>
       )}
+
+      {/* ── phones: sticky actions above the bottom bar ─────────────────── */}
+      <div aria-hidden className="h-[68px] lg:hidden" />
+      <div className="wg-no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-canvas md:bottom-0 lg:hidden">
+        <div className="wg-shell flex h-[64px] items-center gap-2">
+          <SaveButton tone="light" item={saveItem} />
+          <Link
+            href={planHref}
+            className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-full bg-ink px-4 text-[14px] font-semibold text-canvas"
+          >
+            <span className="truncate">Plan a trip to {entity.cityName}</span>
+          </Link>
+        </div>
+      </div>
     </SiteFrame>
   );
 }

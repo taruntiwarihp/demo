@@ -13,7 +13,17 @@ import { SmartImage } from '@/components/SmartImage';
  * its rights line, because an image shown full-bleed is the one most likely to
  * be screenshotted and reused.
  */
-export function Gallery({ images, entityName }: { images: ImageRef[]; entityName: string }) {
+export function Gallery({
+  images,
+  entityName,
+  variant = 'mosaic',
+}: {
+  images: ImageRef[];
+  entityName: string;
+  /** hero = the top of an entry page (roadmap §11.5): 1 large + 4 small on
+   *  desktop, a swipe carousel on phones, first frame loaded eagerly. */
+  variant?: 'mosaic' | 'hero';
+}) {
   const [lightbox, setLightbox] = useState<number | null>(null);
   const triggers = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -22,6 +32,17 @@ export function Gallery({ images, entityName }: { images: ImageRef[]; entityName
     setLightbox(null);
     if (i != null) triggers.current[i]?.focus();
   }, [lightbox]);
+
+  if (variant === 'hero') {
+    return (
+      <>
+        <HeroMosaic images={images} entityName={entityName} onOpen={setLightbox} triggers={triggers} />
+        {lightbox !== null && images[lightbox] && (
+          <Lightbox images={images} index={lightbox} onIndex={setLightbox} onClose={close} entityName={entityName} />
+        )}
+      </>
+    );
+  }
 
   if (images.length === 0) {
     // A five-slot mosaic with nothing in it still holds its shape, so the page
@@ -67,7 +88,7 @@ export function Gallery({ images, entityName }: { images: ImageRef[]; entityName
               image={img}
               alt={img.alt ?? img.caption ?? `${entityName}, photo ${i + 1}`}
               sizes={i === 0 ? '(max-width: 768px) 100vw, 50vw' : '(max-width: 768px) 50vw, 25vw'}
-              className="size-full transition-transform duration-300 group-hover:scale-[1.03]"
+              className="size-full motion-safe:transition-transform motion-safe:duration-200 group-hover:scale-[1.03]"
             />
           </button>
         ))}
@@ -83,6 +104,97 @@ export function Gallery({ images, entityName }: { images: ImageRef[]; entityName
         />
       )}
     </>
+  );
+}
+
+/** Desktop tile spans for 1–5 frames in a 4 × 2 grid, so any count fills it. */
+function tileSpan(i: number, n: number): string {
+  if (n === 1) return 'md:col-span-4 md:row-span-2';
+  if (n === 2) return 'md:col-span-2 md:row-span-2';
+  if (i === 0) return 'md:col-span-2 md:row-span-2';
+  if (n === 3) return 'md:col-span-2';
+  if (n === 4 && i === 1) return 'md:col-span-2';
+  return '';
+}
+
+function HeroMosaic({
+  images,
+  entityName,
+  onOpen,
+  triggers,
+}: {
+  images: ImageRef[];
+  entityName: string;
+  onOpen: (i: number) => void;
+  triggers: React.RefObject<(HTMLButtonElement | null)[]>;
+}) {
+  if (images.length === 0) {
+    return (
+      <div className="aspect-[16/9] overflow-hidden rounded-[var(--radius-plate)] md:aspect-[21/8]">
+        <SmartImage image={null} sizes="1px" placeholderLabel={`${entityName}: photographs are being cleared`} className="size-full" />
+      </div>
+    );
+  }
+  const desk = Math.min(images.length, 5);
+  return (
+    <div className="relative">
+      <ul
+        aria-label={`Photographs of ${entityName}`}
+        className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:grid md:h-[clamp(320px,36vw,480px)] md:grid-cols-4 md:grid-rows-2 md:gap-2 md:overflow-visible md:px-0"
+      >
+        {images.map((img, i) => (
+          <li
+            key={img.id}
+            className={`relative aspect-[4/3] w-[86%] flex-none snap-center overflow-hidden rounded-[var(--radius-inner)] md:aspect-auto md:w-auto ${
+              i >= 5 ? 'md:hidden' : tileSpan(i, desk)
+            } ${i === 0 ? 'md:rounded-l-[var(--radius-plate)]' : ''}`}
+          >
+            <button
+              ref={(el) => {
+                triggers.current[i] = el;
+              }}
+              type="button"
+              onClick={() => onOpen(i)}
+              className="group block size-full"
+            >
+              <span className="sr-only">
+                Open photo {i + 1} of {images.length}: {img.caption ?? img.alt ?? entityName}
+              </span>
+              <SmartImage
+                image={img}
+                alt={img.alt ?? img.caption ?? `${entityName}, photo ${i + 1}`}
+                sizes={i === 0 ? '(max-width: 768px) 86vw, 50vw' : '(max-width: 768px) 86vw, 25vw'}
+                priority={i === 0}
+                duotone={false}
+                className="size-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-[1.03]"
+              />
+              {/* Credit on the frame: always on phones, on hover or focus on desktop.
+                  Solid backing, no fade, so it reads at every frame. */}
+              <span
+                aria-hidden
+                className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-md bg-ink/80 px-2 py-1 text-left text-[11px] text-canvas md:hidden md:group-hover:block md:group-focus-visible:block"
+              >
+                {img.attribution}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {images.length > 1 && (
+        <button
+          type="button"
+          onClick={() => onOpen(0)}
+          className="absolute bottom-3 right-3 inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold text-ink shadow-[var(--shadow-lift)] hover:bg-sunk max-md:hidden"
+        >
+          <span aria-hidden>▦</span> Show all {images.length} photos
+        </button>
+      )}
+      {images.length > 1 && (
+        <p className="mt-2 text-[12px] text-muted md:hidden" aria-hidden>
+          Swipe for {images.length} photos · tap one for its credit and licence
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -22,13 +22,13 @@ export function SourceList({ sources }: { sources: SourceRow[] }) {
   if (sources.length === 0) return null;
 
   return (
-    <section id="sources" aria-labelledby="sources-heading" className="wg-card scroll-mt-24 p-5">
+    <section id="sources" aria-labelledby="sources-heading" className="wg-card scroll-mt-40 p-5 md:p-6">
       <h2 id="sources-heading" className="wg-eyebrow text-muted">
-        Sources
+        Sources ({sources.length})
       </h2>
       <ol className="mt-3 flex flex-col gap-3">
         {sources.map((s, i) => (
-          <li key={s.id} className="flex gap-2.5">
+          <li key={s.id} id={`source-${i + 1}`} className="flex scroll-mt-40 gap-2.5 rounded-md target:bg-accent-50">
             <span aria-hidden className="wg-mono flex-none pt-0.5 text-muted">
               [{i + 1}]
             </span>

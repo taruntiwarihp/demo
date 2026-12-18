@@ -133,3 +133,168 @@ export function FactChipRow({
     </ul>
   );
 }
+
+/** Where one fact comes from, as the read layer returned it. `n` is its
+ *  number in the page's numbered source list, when it is on that list. */
+export interface FactSourceRef {
+  n: number | null;
+  title: string;
+  url: string | null;
+}
+
+function SourceLine({ source }: { source: FactSourceRef | undefined }) {
+  if (!source) {
+    return (
+      <a href="#sources" className="font-medium text-link underline underline-offset-2">
+        Sources for this page
+      </a>
+    );
+  }
+  const label = `${source.n ? `[${source.n}] ` : ''}${source.title}`;
+  return source.n ? (
+    <a href={`#source-${source.n}`} className="font-medium text-link underline underline-offset-2">
+      {label}
+    </a>
+  ) : source.url ? (
+    <a href={source.url} target="_blank" rel="noopener noreferrer nofollow" className="font-medium text-link underline underline-offset-2">
+      {label}
+    </a>
+  ) : (
+    <span className="font-medium">{label}</span>
+  );
+}
+
+/** The report link next to a fact. ReportError (same page) picks up
+ *  `data-report-fact` and starts the message with the fact it is about. */
+function ReportLink({ fact, label }: { fact: FactRef; label: string }) {
+  return (
+    <a
+      href="#report-error"
+      data-report-fact={`${label}: ${fact.value}`}
+      className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
+    >
+      Report an error
+    </a>
+  );
+}
+
+/**
+ * The "Verified facts" card (roadmap §11.5). Desktop: a list in the right
+ * rail, each fact with its source, the date it was checked and a report link.
+ * Phones (`grid`): a 2-column grid of tiles under the title; a tap opens the
+ * same detail in a popover (native popover API, no script, Esc closes).
+ */
+export function VerifiedFacts({
+  facts,
+  sources,
+  variant,
+}: {
+  facts: FactRef[];
+  sources: Record<number, FactSourceRef | undefined>;
+  variant: 'card' | 'grid';
+}) {
+  const shown = facts.filter((f) => FACT_TYPES[f.type as FactTypeKey]);
+  if (shown.length === 0) return null;
+
+  if (variant === 'grid') {
+    return (
+      <section aria-labelledby="facts-grid-heading">
+        <h2 id="facts-grid-heading" className="wg-eyebrow text-muted">
+          Verified facts
+        </h2>
+        <ul className="mt-3 grid grid-cols-2 gap-2">
+          {shown.map((f) => (
+            <li key={f.id} className="min-w-0">
+              <FactTile fact={f} source={sources[f.id]} />
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-[13px] text-ink-soft">Tap a fact for its source and the date we checked it.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="facts-card-heading" className="wg-card p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="facts-card-heading" className="wg-eyebrow text-muted">
+          Verified facts
+        </h2>
+        <span className="text-[12px] text-muted">{shown.length}</span>
+      </div>
+      <ul className="mt-2 divide-y divide-line">
+        {shown.map((f) => {
+          const meta = FACT_TYPES[f.type as FactTypeKey];
+          return (
+            <li key={f.id} className="py-3.5">
+              <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-soft">
+                {meta.icon && <span aria-hidden className="text-[13px] normal-case">{meta.icon}</span>}
+                {meta.label}
+              </p>
+              <p className="mt-1 text-[17px] font-semibold leading-snug text-ink">{f.value}</p>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+                Checked {formatDate(f.verifiedAt)} · <SourceLine source={sources[f.id]} />
+              </p>
+              <p className="mt-1 text-[13px]">
+                <ReportLink fact={f} label={meta.label} />
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 border-t border-line pt-3 text-[13px] leading-relaxed text-ink-soft">
+        A fact is hidden once it is past its re-check date.
+      </p>
+    </section>
+  );
+}
+
+function FactTile({ fact, source }: { fact: FactRef; source: FactSourceRef | undefined }) {
+  const meta = FACT_TYPES[fact.type as FactTypeKey];
+  const pid = `fact-tile-${fact.id}`;
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget={pid}
+        className={`flex min-h-[64px] w-full flex-col items-start justify-center rounded-[var(--radius-inner)] border px-3 py-2.5 text-left ${PALETTE_CLASSES[meta.palette]}`}
+      >
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em]">
+          {meta.icon && <span aria-hidden className="normal-case">{meta.icon}</span>}
+          {meta.label}
+        </span>
+        <span className="mt-0.5 w-full text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">{fact.value}</span>
+        <span className="sr-only">, show source and check date</span>
+      </button>
+      <div
+        id={pid}
+        popover="auto"
+        role="dialog"
+        aria-label={`${meta.label}: ${fact.value}`}
+        className="m-auto w-[min(360px,calc(100vw-2rem))] rounded-[var(--radius-inner)] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-lift)] backdrop:bg-ink/30"
+      >
+        <p className="wg-eyebrow text-muted">{meta.label}</p>
+        <p className="mt-1 text-[20px] font-semibold leading-snug">{fact.value}</p>
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[14px]">
+          <dt className="text-muted">Source</dt>
+          <dd><SourceLine source={source} /></dd>
+          <dt className="text-muted">Checked</dt>
+          <dd>{formatDate(fact.verifiedAt)}</dd>
+          <dt className="text-muted">Shown until</dt>
+          <dd>{formatDate(fact.expiresAt)}</dd>
+        </dl>
+        <div className="mt-5 flex items-center justify-between gap-3 text-[14px]">
+          <ReportLink fact={fact} label={meta.label} />
+          <button
+            type="button"
+            popoverTarget={pid}
+            popoverTargetAction="hide"
+            className="inline-flex h-11 items-center rounded-full border border-line px-4 text-[14px] font-medium hover:bg-sunk"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
