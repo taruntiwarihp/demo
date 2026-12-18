@@ -364,9 +364,8 @@ test('a draft entry outside India is never public', async ({ request }, info) =>
     expect(res.status(), p).toBe(200);
     const html = await res.text();
     expect(html, `${p} robots`).toMatch(/<meta name="robots" content="noindex, follow"/);
-    // A place card shows gazetteer columns only: no draft's name or link leaks into it.
-    expect(html, p).not.toContain('grand-palace');
-    expect(html, p).not.toContain('Burj Khalifa');
+    // Previews (owner 2026-12-18) may name a draft with its photo, but never link to its page.
+    expect(html, p).not.toMatch(/href="[^"]*\/places\/(grand-palace|burj-khalifa|hoan-kiem-lake)"/);
   }
   // Search: the place name never resolves to a draft's page.
   for (const q of ['grand palace', 'burj khalifa', 'gardens by the bay']) {

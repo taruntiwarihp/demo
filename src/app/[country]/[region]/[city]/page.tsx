@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CityStubPage, cityStubMetadata } from '@/components/world/StubPages';
 import { CityGuide, cityGuideMetadata } from '@/components/guide/CityGuide';
-import { getCity, getCityStub } from '@/lib/queries';
+import { getCity, getCityPreview, getCityStub } from '@/lib/queries';
 import { isReservedSlug } from '@/lib/routes';
 
 /**
@@ -35,5 +35,7 @@ export default async function CityPlacePage({ params }: Props) {
   const { country, region, city } = await params;
   const d = await load(country, region, city);
   if (!d) notFound();
-  return d.kind === 'guide' ? <CityGuide city={d.guide} /> : <CityStubPage d={d.stub} />;
+  if (d.kind === 'guide') return <CityGuide city={d.guide} />;
+  const places = await getCityPreview(d.stub.city.id);
+  return <CityStubPage d={d.stub} places={places} />;
 }

@@ -1349,3 +1349,87 @@ export async function getPublishedCars(): Promise<import('@/lib/cars').CarCorpus
   carsCache.__ftCars = corpus;
   return corpus;
 }
+
+/* ── previews (owner 2026-12-18) ─────────────────────────────────────────── */
+
+/** Draft states a preview may show: discovered or written, never archived. */
+const PREVIEW_STATES = ['research', 'ai_draft', 'editor_review', 'approved'] as const;
+
+export interface PreviewPlace {
+  id: number;
+  name: string;
+  typeLabel: string;
+  image: ImageRef;
+}
+
+export interface PreviewCity {
+  id: number;
+  name: string;
+  slug: string;
+  regionSlug: string;
+  regionName: string;
+  image: ImageRef | null;
+  places: PreviewPlace[];
+}
+
+/**
+ * Places FactTrail is still checking, for the place cards of a country or a
+ * city outside India. Only the name, its Wikidata type and a cleared photo
+ * are shown: no prose, no facts, no link to an entity page (drafts 404).
+ * The pages that show them stay noindex.
+ */
+async function previewPlacesFor(cityIds: number[], perCity: number): Promise<Map<number, PreviewPlace[]>> {
+  const out = new Map<number, PreviewPlace[]>();
+  if (cityIds.length === 0) return out;
+  const rows = await db
+    .select({ id: entities.id, cityId: entities.cityId, name: entities.name, typeLabel: entities.typeLabel })
+    .from(entities)
+    .where(and(inArray(entities.cityId, cityIds), inArray(entities.state, [...PREVIEW_STATES])))
+    .orderBy(desc(entities.popularity), asc(entities.name));
+  const imgs = await getCardImagesFor(rows.map((r) => r.id));
+  for (const r of rows) {
+    const image = imgs.get(r.id);
+    if (r.cityId == null || !image) continue;
+    const list = out.get(r.cityId) ?? [];
+    if (list.length >= perCity) continue;
+    list.push({ id: r.id, name: r.name, typeLabel: r.typeLabel, image });
+    out.set(r.cityId, list);
+  }
+  return out;
+}
+
+/** The top cities of a country by how many places we are checking there. */
+export async function getCountryPreview(countrySlug: string, maxCities = 3, perCity = 3): Promise<PreviewCity[]> {
+  if (countrySlug === INDIA) return [];
+  const rows = await db
+    .select({
+      id: cities.id,
+      name: cities.name,
+      slug: cities.slug,
+      regionSlug: states.slug,
+      regionName: states.name,
+      n: sql<number>`COUNT(${entities.id})::int`,
+    })
+    .from(cities)
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .innerJoin(entities, eq(entities.cityId, cities.id))
+    .where(and(eq(countries.slug, countrySlug), inArray(entities.state, [...PREVIEW_STATES])))
+    .groupBy(cities.id, states.slug, states.name)
+    .orderBy(desc(sql`COUNT(${entities.id})`), asc(cities.name))
+    .limit(maxCities);
+  const ids = rows.map((r) => r.id);
+  const [places, heroes] = await Promise.all([previewPlacesFor(ids, perCity), cityHeroes(ids)]);
+  return rows
+    .map((r) => ({
+      id: r.id, name: r.name, slug: r.slug, regionSlug: r.regionSlug, regionName: r.regionName,
+      image: heroes.get(r.id) ?? null,
+      places: places.get(r.id) ?? [],
+    }))
+    .filter((c) => c.places.length > 0);
+}
+
+/** Places we are checking in one city outside India. */
+export async function getCityPreview(cityId: number, perCity = 6): Promise<PreviewPlace[]> {
+  return (await previewPlacesFor([cityId], perCity)).get(cityId) ?? [];
+}

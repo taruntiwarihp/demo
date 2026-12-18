@@ -4,7 +4,8 @@ import { SiteFrame } from '@/components/SiteFrame';
 import { Breadcrumbs, SectionHeading, PillLink } from '@/components/primitives';
 import { WorldMap } from '@/components/map/WorldMap';
 import { CityCard } from '@/components/cards';
-import type { getCityStub, getCountryStub, getRegionStub, GeoPoint, nearestCovered } from '@/lib/queries';
+import type { getCityStub, getCountryStub, getRegionStub, GeoPoint, nearestCovered, PreviewCity, PreviewPlace } from '@/lib/queries';
+import { SmartImage } from '@/components/SmartImage';
 import { routes } from '@/lib/routes';
 import {
   continentName, featureLabel, formatCount, formatKm, geonamesUrl, languageNames, utcOffset,
@@ -196,6 +197,77 @@ function cityPoint(
   }];
 }
 
+
+/* ── previews: places we are still checking (owner 2026-12-18) ───────────── */
+
+function PlaceTile({ p }: { p: PreviewPlace }) {
+  const credit = [p.image.author, p.image.license].filter(Boolean).join(' · ');
+  return (
+    <li className="wg-card flex h-full flex-col overflow-hidden">
+      <div className="relative aspect-[4/3] w-full">
+        <SmartImage image={p.image} alt={p.image.alt ?? p.name} sizes="(max-width: 640px) 100vw, 33vw" className="size-full" />
+        <span className="wg-eyebrow absolute left-3 top-3 rounded-full bg-canvas/[0.94] px-2.5 py-1 text-ink-soft backdrop-blur-sm">
+          {p.typeLabel}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col gap-1 p-4">
+        <h3 className="font-display text-[18px] font-semibold leading-tight">{p.name}</h3>
+        <p className="mt-auto pt-1 text-[12px] text-muted">Facts being checked</p>
+        {credit && (
+          <p className="truncate text-[11px] text-muted" title={p.image.attribution}>
+            Photo:{' '}
+            {p.image.licenseUrl ? (
+              <a href={p.image.licenseUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
+                {credit}
+              </a>
+            ) : (
+              credit
+            )}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+const previewNote = 'Places we are checking now. Their full pages come once every fact has a source and a date.';
+
+export function PlacePreview({ title, places }: { title: string; places: PreviewPlace[] }) {
+  if (places.length === 0) return null;
+  return (
+    <section className="mb-12">
+      <SectionHeading title={title} meta={previewNote} />
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {places.map((p) => <PlaceTile key={p.id} p={p} />)}
+      </ul>
+    </section>
+  );
+}
+
+function CountryPreview({ countrySlug, cities }: { countrySlug: string; cities: PreviewCity[] }) {
+  if (cities.length === 0) return null;
+  return (
+    <section className="mb-12">
+      <SectionHeading title="Where to start" meta={previewNote} />
+      <div className="space-y-10">
+        {cities.map((c) => (
+          <div key={c.id}>
+            <h3 className="mb-3 font-display text-[22px] font-semibold">
+              <Link href={routes.place(countrySlug, c.regionSlug, c.slug)} className="hover:text-accent-700 hover:underline">
+                {c.name}
+              </Link>
+              <span className="ml-2 text-[14px] font-normal text-muted">{c.regionName}</span>
+            </h3>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {c.places.map((p) => <PlaceTile key={p.id} p={p} />)}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const worldCrumb = { label: 'World', href: routes.world() };
 
 /* ── country ─────────────────────────────────────────────────────────────── */
@@ -219,7 +291,7 @@ export function countryStubMetadata(d: CountryStub): Metadata {
   );
 }
 
-export function CountryStubPage({ d }: { d: CountryStub }) {
+export function CountryStubPage({ d, preview = [] }: { d: CountryStub; preview?: PreviewCity[] }) {
   const c = d.country;
   const langs = languageNames(c.languages);
   const tz = d.capital?.timezone;
@@ -259,6 +331,7 @@ export function CountryStubPage({ d }: { d: CountryStub }) {
             </div>
           </section>
         )}
+        <CountryPreview countrySlug={c.slug} cities={preview} />
         <FactGrid facts={facts} sourceHref={geonamesUrl(c.geonamesId)} />
         <MapBlock points={points} label={c.name} />
         <PlaceLinks
@@ -344,7 +417,7 @@ export function cityStubMetadata(d: CityStub): Metadata {
   );
 }
 
-export function CityStubPage({ d }: { d: CityStub }) {
+export function CityStubPage({ d, places = [] }: { d: CityStub; places?: PreviewPlace[] }) {
   const c = d.city;
   const country = c.country;
   const role = featureLabel(c.featureCode, country.name, c.regionName);
@@ -385,6 +458,7 @@ export function CityStubPage({ d }: { d: CityStub }) {
         lead={`We have not written a guide to ${c.name} yet. Below is what the GeoNames gazetteer records about it, and the nearest guides we have published.`}
       />
       <div className="wg-shell py-12 md:py-14">
+        <PlacePreview title={`Places in ${c.name}`} places={places} />
         <FactGrid facts={facts} sourceHref={geonamesUrl(c.geonamesId)} />
         {c.lat != null && c.lon != null && (
           <MapBlock points={points} label={c.name} focus={{ lat: c.lat, lon: c.lon, zoom: 7 }} />
