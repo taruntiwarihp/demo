@@ -1360,6 +1360,8 @@ export interface PreviewPlace {
   name: string;
   typeLabel: string;
   image: ImageRef;
+  /** The entry's own URL: a noindex preview until it is published. */
+  href: string;
 }
 
 export interface PreviewCity {
@@ -1373,26 +1375,75 @@ export interface PreviewCity {
 }
 
 /**
- * Places FactTrail is still checking, for the place cards of a country or a
- * city outside India. Only the name, its Wikidata type and a cleared photo
- * are shown: no prose, no facts, no link to an entity page (drafts 404).
- * The pages that show them stay noindex.
+ * True when a stored Commons photo is the one Wikidata names for the place.
+ * A Commons keyword search can return the wrong building (Wat Arun came back
+ * as a Carmelite monastery), so previews show only the place's own photo.
  */
-async function previewPlacesFor(cityIds: number[], perCity: number): Promise<Map<number, PreviewPlace[]>> {
+export function isOwnImage(notes: string | null, imageFile: string | null | undefined): boolean {
+  if (!notes || !imageFile) return false;
+  const m = /File:([^\s]+)/.exec(notes);
+  if (!m) return false;
+  let file = m[1] ?? '';
+  try { file = decodeURIComponent(file); } catch { /* keep raw */ }
+  const norm = (x: string) => x.replace(/ /g, '_').normalize('NFC').toLowerCase();
+  return norm(file) === norm(imageFile);
+}
+
+/** Each entity's own hero photo, keyed by entity id; others are left out. */
+async function ownHeroImages(entityIds: number[]): Promise<Map<number, ImageRef>> {
+  const out = new Map<number, ImageRef>();
+  if (entityIds.length === 0) return out;
+  const rows = await db
+    .select({
+      entityId: entityImages.entityId,
+      imageFile: sql<string | null>`${entities.attrs}->'discovery'->>'imageFile'`,
+      img: images,
+      caption: entityImages.caption,
+      alt: entityImages.altText,
+    })
+    .from(entityImages)
+    .innerJoin(images, eq(images.id, entityImages.imageId))
+    .innerJoin(entities, eq(entities.id, entityImages.entityId))
+    .where(and(inArray(entityImages.entityId, entityIds), eq(entityImages.role, 'hero'), imageCleared))
+    .orderBy(asc(entityImages.sortWeight));
+  for (const r of rows) {
+    if (r.entityId == null || out.has(r.entityId)) continue;
+    if (!isOwnImage(r.img.notes, r.imageFile)) continue;
+    out.set(r.entityId, toImageRef(r.img, { caption: r.caption, altText: r.alt }));
+  }
+  return out;
+}
+
+/**
+ * Places FactTrail is still checking, for the place cards of a country or a
+ * city outside India. Only the name, its Wikidata type and the place's own
+ * cleared photo are shown; each links to its noindex preview page.
+ */
+async function previewPlacesFor(cityIds: number[], perCity: number, exclude?: number): Promise<Map<number, PreviewPlace[]>> {
   const out = new Map<number, PreviewPlace[]>();
   if (cityIds.length === 0) return out;
   const rows = await db
-    .select({ id: entities.id, cityId: entities.cityId, name: entities.name, typeLabel: entities.typeLabel })
+    .select({
+      id: entities.id, cityId: entities.cityId, name: entities.name, typeLabel: entities.typeLabel,
+      category: entities.category, slug: entities.slug,
+      citySlug: cities.slug, regionSlug: states.slug, countrySlug: countries.slug,
+    })
     .from(entities)
-    .where(and(inArray(entities.cityId, cityIds), inArray(entities.state, [...PREVIEW_STATES])))
+    .innerJoin(cities, eq(cities.id, entities.cityId))
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(inArray(entities.cityId, cityIds), inArray(entities.state, [...PREVIEW_STATES]), ne(countries.slug, INDIA)))
     .orderBy(desc(entities.popularity), asc(entities.name));
-  const imgs = await getCardImagesFor(rows.map((r) => r.id));
+  const imgs = await ownHeroImages(rows.map((r) => r.id));
   for (const r of rows) {
     const image = imgs.get(r.id);
-    if (r.cityId == null || !image) continue;
+    if (r.cityId == null || !image || r.id === exclude || !isCategory(r.category)) continue;
     const list = out.get(r.cityId) ?? [];
     if (list.length >= perCity) continue;
-    list.push({ id: r.id, name: r.name, typeLabel: r.typeLabel, image });
+    list.push({
+      id: r.id, name: r.name, typeLabel: r.typeLabel, image,
+      href: routes.entity(r.regionSlug, r.citySlug, r.category, r.slug, r.countrySlug),
+    });
     out.set(r.cityId, list);
   }
   return out;
@@ -1432,4 +1483,33 @@ export async function getCountryPreview(countrySlug: string, maxCities = 3, perC
 /** Places we are checking in one city outside India. */
 export async function getCityPreview(cityId: number, perCity = 6): Promise<PreviewPlace[]> {
   return (await previewPlacesFor([cityId], perCity)).get(cityId) ?? [];
+}
+
+/** One place we are still checking, for its noindex preview page (outside India). */
+export async function getEntityPreview(countrySlug: string, regionSlug: string, citySlug: string, category: Category, slug: string) {
+  if (countrySlug === INDIA) return null;
+  const [row] = await db
+    .select({
+      id: entities.id, name: entities.name, typeLabel: entities.typeLabel, category: entities.category, slug: entities.slug,
+      lat: entities.lat, lon: entities.lon, wikidataId: entities.wikidataId,
+      enwiki: sql<string | null>`${entities.attrs}->'discovery'->>'enwiki'`,
+      cityId: cities.id, cityName: cities.name, citySlug: cities.slug,
+      regionName: states.name, regionSlug: states.slug,
+      countryName: countries.name, countrySlug: countries.slug,
+    })
+    .from(entities)
+    .innerJoin(cities, eq(cities.id, entities.cityId))
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(
+      eq(countries.slug, countrySlug), eq(states.slug, regionSlug), eq(cities.slug, citySlug),
+      eq(entities.category, category), eq(entities.slug, slug), inArray(entities.state, [...PREVIEW_STATES]),
+    ))
+    .limit(1);
+  if (!row) return null;
+  const [imgs, others] = await Promise.all([
+    ownHeroImages([row.id]),
+    previewPlacesFor([row.cityId], 6, row.id),
+  ]);
+  return { ...row, image: imgs.get(row.id) ?? null, others: others.get(row.cityId) ?? [] };
 }

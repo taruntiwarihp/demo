@@ -351,7 +351,10 @@ const WAVE1_DRAFTS = [
 test('a draft entry outside India is never public', async ({ request }, info) => {
   test.skip(info.project.name !== 'desktop-1440', 'request-only; once per run');
   for (const path of WAVE1_DRAFTS) {
-    expect((await request.get(path)).status(), path).toBe(404);
+    // A draft abroad is a noindex preview (owner 2026-12-18) or a 404: never an indexable page.
+    const r = await request.get(path);
+    expect([200, 404], path).toContain(r.status());
+    if (r.status() === 200) expect(await r.text(), path).toMatch(/<meta name="robots" content="noindex, follow"/);
     // Its category listing does not exist while the city is a draft.
     expect((await request.get(path.replace(/\/[^/]+$/, ''))).status(), path).toBe(404);
   }
@@ -364,8 +367,6 @@ test('a draft entry outside India is never public', async ({ request }, info) =>
     expect(res.status(), p).toBe(200);
     const html = await res.text();
     expect(html, `${p} robots`).toMatch(/<meta name="robots" content="noindex, follow"/);
-    // Previews (owner 2026-12-18) may name a draft with its photo, but never link to its page.
-    expect(html, p).not.toMatch(/href="[^"]*\/places\/(grand-palace|burj-khalifa|hoan-kiem-lake)"/);
   }
   // Search: the place name never resolves to a draft's page.
   for (const q of ['grand palace', 'burj khalifa', 'gardens by the bay']) {

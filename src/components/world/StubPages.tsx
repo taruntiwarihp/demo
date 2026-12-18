@@ -4,9 +4,9 @@ import { SiteFrame } from '@/components/SiteFrame';
 import { Breadcrumbs, SectionHeading, PillLink } from '@/components/primitives';
 import { WorldMap } from '@/components/map/WorldMap';
 import { CityCard } from '@/components/cards';
-import type { getCityStub, getCountryStub, getRegionStub, GeoPoint, nearestCovered, PreviewCity, PreviewPlace } from '@/lib/queries';
+import type { getCityStub, getCountryStub, getEntityPreview, getRegionStub, GeoPoint, nearestCovered, PreviewCity, PreviewPlace } from '@/lib/queries';
 import { SmartImage } from '@/components/SmartImage';
-import { routes } from '@/lib/routes';
+import { routes, type Category } from '@/lib/routes';
 import {
   continentName, featureLabel, formatCount, formatKm, geonamesUrl, languageNames, utcOffset,
 } from '@/lib/geo-format';
@@ -203,15 +203,17 @@ function cityPoint(
 function PlaceTile({ p }: { p: PreviewPlace }) {
   const credit = [p.image.author, p.image.license].filter(Boolean).join(' · ');
   return (
-    <li className="wg-card flex h-full flex-col overflow-hidden">
-      <div className="relative aspect-[4/3] w-full">
-        <SmartImage image={p.image} alt={p.image.alt ?? p.name} sizes="(max-width: 640px) 100vw, 33vw" className="size-full" />
-        <span className="wg-eyebrow absolute left-3 top-3 rounded-full bg-canvas/[0.94] px-2.5 py-1 text-ink-soft backdrop-blur-sm">
-          {p.typeLabel}
-        </span>
-      </div>
-      <div className="flex flex-1 flex-col gap-1 p-4">
-        <h3 className="font-display text-[18px] font-semibold leading-tight">{p.name}</h3>
+    <li className="wg-card wg-card-hover flex h-full flex-col overflow-hidden">
+      <Link href={p.href} className="flex flex-col focus-visible:outline-offset-[-2px]">
+        <div className="relative aspect-[4/3] w-full">
+          <SmartImage image={p.image} alt={p.image.alt ?? p.name} sizes="(max-width: 640px) 100vw, 33vw" className="size-full" />
+          <span className="wg-eyebrow absolute left-3 top-3 rounded-full bg-canvas/[0.94] px-2.5 py-1 text-ink-soft backdrop-blur-sm">
+            {p.typeLabel}
+          </span>
+        </div>
+        <h3 className="px-4 pt-4 font-display text-[18px] font-semibold leading-tight hover:text-accent-700">{p.name}</h3>
+      </Link>
+      <div className="flex flex-1 flex-col gap-1 px-4 pb-4">
         <p className="mt-auto pt-1 text-[12px] text-muted">Facts being checked</p>
         {credit && (
           <p className="truncate text-[11px] text-muted" title={p.image.attribution}>
@@ -473,6 +475,75 @@ export function CityStubPage({ d, places = [] }: { d: CityStub; places?: Preview
             meta: x.published ? 'Full guide' : x.population ? `${formatCount(x.population)} people` : undefined,
           }))}
         />
+        <Notice />
+      </div>
+    </SiteFrame>
+  );
+}
+
+/* ── a place we are still checking (owner 2026-12-18) ────────────────────── */
+
+type EntityPreview = NonNullable<Awaited<ReturnType<typeof getEntityPreview>>>;
+
+export function entityPreviewMetadata(e: EntityPreview): Metadata {
+  return stubMetadata(
+    `${e.name}, ${e.cityName} — being checked`,
+    `${e.name} (${e.typeLabel.toLowerCase()}) in ${e.cityName}, ${e.countryName}. FactTrail is checking its facts; the full page comes once every fact has a source and a date.`,
+    routes.entity(e.regionSlug, e.citySlug, e.category as Category, e.slug, e.countrySlug),
+  );
+}
+
+export function EntityPreviewPage({ e }: { e: EntityPreview }) {
+  const cityHref = routes.place(e.countrySlug, e.regionSlug, e.citySlug);
+  const credit = e.image ? [e.image.author, e.image.license].filter(Boolean).join(' · ') : '';
+  const points: GeoPoint[] = e.lat != null && e.lon != null
+    ? [{ name: e.name, sub: `${e.cityName}, ${e.countryName}`, href: cityHref, lat: e.lat, lon: e.lon, kind: 'city' }]
+    : [];
+  const wiki = e.enwiki ? `https://en.wikipedia.org/wiki/${encodeURIComponent(e.enwiki.replace(/ /g, '_'))}` : null;
+  return (
+    <SiteFrame accent="brand">
+      <StubHero
+        crumbs={[
+          worldCrumb,
+          { label: e.countryName, href: routes.country(e.countrySlug) },
+          { label: e.cityName, href: cityHref },
+          { label: e.name },
+        ]}
+        kind={e.typeLabel}
+        title={e.name}
+        status="facts being checked"
+        lead={`A ${e.typeLabel.toLowerCase()} in ${e.cityName}, ${e.countryName}. We are checking its hours, tickets and tips now. The full page comes once every fact has a source and a date.`}
+      />
+      <div className="wg-shell py-12 md:py-14">
+        {e.image && (
+          <figure className="mb-12">
+            <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[var(--radius-inner)] border border-line">
+              <SmartImage image={e.image} alt={e.image.alt ?? e.name} sizes="(max-width: 1280px) 100vw, 1200px" priority className="size-full" />
+            </div>
+            {credit && (
+              <figcaption className="mt-2 text-[12px] text-muted">
+                Photo:{' '}
+                {e.image.licenseUrl ? (
+                  <a href={e.image.licenseUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">{credit}</a>
+                ) : credit}
+              </figcaption>
+            )}
+          </figure>
+        )}
+        {(wiki || e.wikidataId) && (
+          <section className="mb-12">
+            <SectionHeading title="Read more" meta="Outside sources, while our page is being checked" />
+            <div className="flex flex-wrap gap-3">
+              {wiki && <PillLink href={wiki}>Wikipedia</PillLink>}
+              {e.wikidataId && <PillLink href={`https://www.wikidata.org/wiki/${e.wikidataId}`} variant="outline">Wikidata</PillLink>}
+              <PillLink href={cityHref} variant="outline">{`More in ${e.cityName}`}</PillLink>
+            </div>
+          </section>
+        )}
+        {e.lat != null && e.lon != null && (
+          <MapBlock points={points} label={e.name} focus={{ lat: e.lat, lon: e.lon, zoom: 12 }} />
+        )}
+        <PlacePreview title={`Other places in ${e.cityName}`} places={e.others} />
         <Notice />
       </div>
     </SiteFrame>

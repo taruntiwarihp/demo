@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { EntityGuide, entityGuideMetadata } from '@/components/guide/EntityGuide';
-import { getEntity } from '@/lib/queries';
+import { getEntity, getEntityPreview } from '@/lib/queries';
+import { EntityPreviewPage, entityPreviewMetadata } from '@/components/world/StubPages';
 import { isCategory, isReservedSlug } from '@/lib/routes';
 
 /**
  * /{country}/{region}/{city}/{category}/{slug} outside India (Phase 4 wave 1).
- * getEntity reads published rows only (rule 1): a draft, an entry in review
- * or an approved entry still waiting for its city is a 404 here.
+ * getEntity reads published rows only (rule 1). A place still being checked
+ * gets a noindex preview instead (owner 2026-12-18): name, type, its own
+ * photo, map and outside links, never a fact. Anything else is a 404.
  */
 export const dynamic = 'force-dynamic';
 
@@ -17,16 +19,20 @@ interface Props {
 
 async function load(p: { country: string; region: string; city: string; category: string; slug: string }) {
   if (isReservedSlug(p.country) || !isCategory(p.category)) return null;
-  return getEntity(p.region, p.city, p.category, p.slug, p.country);
+  const entity = await getEntity(p.region, p.city, p.category, p.slug, p.country);
+  if (entity) return { kind: 'guide', entity } as const;
+  const preview = await getEntityPreview(p.country, p.region, p.city, p.category, p.slug);
+  return preview ? ({ kind: 'preview', preview } as const) : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const entity = await load(await params);
-  return entity ? entityGuideMetadata(entity) : {};
+  const d = await load(await params);
+  if (!d) return {};
+  return d.kind === 'guide' ? entityGuideMetadata(d.entity) : entityPreviewMetadata(d.preview);
 }
 
 export default async function ForeignEntityPage({ params }: Props) {
-  const entity = await load(await params);
-  if (!entity) notFound();
-  return <EntityGuide entity={entity} />;
+  const d = await load(await params);
+  if (!d) notFound();
+  return d.kind === 'guide' ? <EntityGuide entity={d.entity} /> : <EntityPreviewPage e={d.preview} />;
 }
