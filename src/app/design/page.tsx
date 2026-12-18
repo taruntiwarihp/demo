@@ -4,7 +4,7 @@ import { SectionHeading, AnswerBox, VerifiedBadge, EmptyState, PillLink, Breadcr
 import { FactChip, FactChipRow } from '@/components/FactChip';
 import { SaveButton } from '@/components/SaveButton';
 import { EntityCard, CityCard } from '@/components/cards';
-import { FACT_TYPES, type FactTypeKey } from '@/lib/facts';
+import { FACT_TYPES, TRAVEL_FACT_TYPES, type FactTypeKey } from '@/lib/facts';
 import { getCities, getEntityCards, type FactRef } from '@/lib/queries';
 import { routes } from '@/lib/routes';
 
@@ -62,7 +62,7 @@ function sampleFact(type: FactTypeKey, i: number): FactRef {
 
 export default async function DesignPage() {
   const [entities, cities] = await Promise.all([getEntityCards({ limit: 2 }), getCities({ limit: 2 })]);
-  const samples = (Object.keys(FACT_TYPES) as FactTypeKey[]).map(sampleFact);
+  const samples = (TRAVEL_FACT_TYPES as FactTypeKey[]).map(sampleFact);
 
   return (
     <SiteFrame>

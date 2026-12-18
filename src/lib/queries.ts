@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
+  carBrands, carMarketAvailability, carModels, carVariants,
   cities, contentBlocks, countries, entities, entityImages, entityRelations,
   entitySources, entityThemes, facts, factSources, faqs, images, sources, states, themes,
 } from '@/db/schema';
@@ -8,6 +9,7 @@ import { isCategory, routes, type Category } from '@/lib/routes';
 import { FACT_TYPES, type FactTypeKey } from '@/lib/facts';
 import { distanceMetres } from '@/lib/format';
 import { countryGate } from '@/lib/country-publish';
+import { carKey } from '@/lib/cars';
 
 /* ===========================================================================
    The three rendering rules from the plan are enforced here, once, so no page
@@ -418,6 +420,7 @@ export async function getFactsFor(entityIds: number[]): Promise<Map<number, Fact
     .orderBy(asc(facts.sortWeight), asc(facts.id));
 
   for (const f of rows) {
+    if (f.entityId == null) continue; // a car fact (Phase 6); inArray already excludes it
     const list = out.get(f.entityId) ?? [];
     list.push({
       id: f.id,
@@ -1255,4 +1258,94 @@ export async function getEntityCardsByIds(ids: number[]): Promise<EntityCard[]> 
 /** Hero images for cities (compare headers). */
 export async function getCityHeroes(cityIds: number[]): Promise<Map<number, ImageRef>> {
   return cityHeroes(cityIds);
+}
+
+/* ───────────────────────── cars (Phase 6) ─────────────────────────
+   The same rules: only `published` models; only live facts (not expired, not
+   low); a draft spec (car_spec_candidates) is never read here at all, since
+   only an editor's approval puts a spec into `facts`. Cached 5 min like the
+   travel corpus. With no published model this returns an empty corpus, and
+   every cars surface (pages, Ask, MCP) shows nothing. */
+
+const carsCache = globalThis as unknown as { __ftCars?: import('@/lib/cars').CarCorpus };
+
+/** After an editor approves a spec or publishes a model (/admin/cars). */
+export function invalidateCarsCache(): void {
+  carsCache.__ftCars = undefined;
+}
+
+export async function getPublishedCars(): Promise<import('@/lib/cars').CarCorpus> {
+  const hit = carsCache.__ftCars;
+  if (hit && Date.now() - hit.builtAt < CORPUS_TTL_MS) return hit;
+
+  const modelRows = await db
+    .select({
+      id: carModels.id, slug: carModels.slug, name: carModels.name, aliases: carModels.aliases,
+      bodyType: carModels.bodyType, wikidataId: carModels.wikidataId, officialUrl: carModels.officialUrl,
+      brandSlug: carBrands.slug, brandName: carBrands.name,
+    })
+    .from(carModels)
+    .innerJoin(carBrands, eq(carBrands.id, carModels.brandId))
+    .where(eq(carModels.state, 'published'))
+    .orderBy(asc(carBrands.name), asc(carModels.name));
+
+  const ids = modelRows.map((m) => m.id);
+  const factRows = ids.length
+    ? await db
+        .select({
+          id: facts.id, modelId: facts.carModelId, variantId: facts.carVariantId, variantName: carVariants.name,
+          type: facts.type, key: facts.key, value: facts.value, numericValue: facts.numericValue, unit: facts.unit,
+          qualifier: facts.qualifier, verifiedAt: facts.verifiedAt, expiresAt: facts.expiresAt,
+        })
+        .from(facts)
+        .leftJoin(carVariants, eq(carVariants.id, facts.carVariantId))
+        .where(and(inArray(facts.carModelId, ids), gt(facts.expiresAt, sql`NOW()`), ne(facts.confidence, 'low')))
+        .orderBy(asc(facts.sortWeight), asc(facts.id))
+    : [];
+  const factIds = factRows.map((f) => f.id);
+  const srcRows = factIds.length
+    ? await db
+        .select({ factId: factSources.factId, title: sources.title, url: sources.url, publisher: sources.publisher, tier: sources.tier })
+        .from(factSources)
+        .innerJoin(sources, eq(sources.id, factSources.sourceId))
+        .where(inArray(factSources.factId, factIds))
+        .orderBy(asc(sources.tier))
+    : [];
+  const availRows = ids.length
+    ? await db
+        .select({
+          modelId: carMarketAvailability.modelId, factId: carMarketAvailability.factId, priceMin: carMarketAvailability.priceMin,
+          priceMax: carMarketAvailability.priceMax, currency: carMarketAvailability.currency,
+          countrySlug: countries.slug, countryName: countries.name,
+        })
+        .from(carMarketAvailability)
+        .innerJoin(countries, eq(countries.id, carMarketAvailability.countryId))
+        .where(inArray(carMarketAvailability.modelId, ids))
+    : [];
+
+  const srcByFact = new Map<number, { title: string; url: string | null; publisher: string | null }[]>();
+  for (const s of srcRows) srcByFact.set(s.factId, [...(srcByFact.get(s.factId) ?? []), { title: s.title, url: s.url, publisher: s.publisher }]);
+  const liveFactIds = new Set(factIds);
+
+  const corpus: import('@/lib/cars').CarCorpus = {
+    models: modelRows.map((m) => ({
+      id: m.id, slug: m.slug, name: m.name, aliases: m.aliases, brandSlug: m.brandSlug, brandName: m.brandName,
+      bodyType: m.bodyType, wikidataId: m.wikidataId, officialUrl: m.officialUrl,
+      path: routes.carModel(m.brandSlug, m.slug), key: carKey(m.brandSlug, m.slug),
+      facts: factRows
+        .filter((f) => f.modelId === m.id)
+        .map((f) => ({
+          id: f.id, modelId: m.id, variantId: f.variantId, variantName: f.variantName, type: f.type as import('@/lib/facts').CarFactTypeKey,
+          key: f.key, value: f.value, numericValue: f.numericValue, unit: f.unit, qualifier: f.qualifier,
+          verifiedAt: f.verifiedAt, expiresAt: f.expiresAt, sources: srcByFact.get(f.id) ?? [],
+        })),
+      // A price row shows only while its price fact is live.
+      availability: availRows
+        .filter((a) => a.modelId === m.id && a.factId != null && liveFactIds.has(a.factId))
+        .map((a) => ({ countrySlug: a.countrySlug, countryName: a.countryName, priceMin: a.priceMin, priceMax: a.priceMax, currency: a.currency, factId: a.factId! })),
+    })),
+    builtAt: Date.now(),
+  };
+  carsCache.__ftCars = corpus;
+  return corpus;
 }

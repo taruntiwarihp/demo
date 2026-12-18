@@ -1,14 +1,16 @@
 import { describe, expect, it, afterEach } from 'vitest';
-import { expiryFor, freshness, parseNumeric, ttlLabel, FACT_TYPES } from '@/lib/facts';
+import { expiryFor, freshness, parseNumeric, ttlLabel, FACT_TYPES, TRAVEL_FACT_TYPES } from '@/lib/facts';
 import { distanceMetres, formatDistance, normaliseQuery, slugify, truncate } from '@/lib/format';
 import { routes, isCategory, CATEGORIES } from '@/lib/routes';
 import { buildTimeParams } from '@/lib/prerender';
 
 describe('facts: the TTL is the product promise', () => {
-  it('price facts are trusted for 90 days, the shortest TTL', () => {
+  it('price facts are trusted for 90 days, the shortest travel TTL', () => {
     expect(FACT_TYPES.price.ttlDays).toBe(90);
-    const min = Math.min(...Object.values(FACT_TYPES).map((f) => f.ttlDays));
+    const min = Math.min(...TRAVEL_FACT_TYPES.map((t) => FACT_TYPES[t].ttlDays));
     expect(min).toBe(90);
+    // Car ex-showroom prices change often (Phase 6): 30 days.
+    expect(FACT_TYPES.price_range.ttlDays).toBe(30);
   });
 
   it('expiry is verification date + TTL in UTC days', () => {

@@ -1,7 +1,8 @@
 import 'server-only';
 import { db } from '@/db';
 import { askLog } from '@/db/schema';
-import { getPublishedCorpus, nearestCovered } from '@/lib/queries';
+import { getPublishedCars, getPublishedCorpus, nearestCovered } from '@/lib/queries';
+import { answerCarQuestion } from '@/lib/cars-ask';
 import { lookupUncoveredPlace } from '@/lib/search';
 import { normaliseQuery } from '@/lib/format';
 import { answerQuestion, type AskAnswer, type UncoveredPlace } from './answer';
@@ -24,8 +25,15 @@ export function parseCtx(raw: string | null | undefined): AskContext | undefined
 export async function runAsk(question: string, opts: { ctx?: AskContext; source: AskSource; smoke: boolean }): Promise<AskAnswer> {
   const started = performance.now();
   const q = question.trim().slice(0, 300);
-  const corpus = await getPublishedCorpus();
   const now = new Date();
+  // Phase 6: a car question is answered from published car facts only. With
+  // no published model this returns null and the travel path runs as before.
+  const carAnswer = answerCarQuestion(await getPublishedCars(), q, now);
+  if (carAnswer) {
+    if (!opts.smoke && q) logAsk({ question: q, kind: 'cars', intent: carAnswer.intent, factIds: carAnswer.factIds, coverage: carAnswer.coverage, latencyMs: Math.round(performance.now() - started), source: opts.source });
+    return carAnswer;
+  }
+  const corpus = await getPublishedCorpus();
   const intent = parseAsk(q, corpus, { now, ctx: opts.ctx });
 
   let uncovered: UncoveredPlace | null = null;

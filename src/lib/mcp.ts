@@ -5,6 +5,8 @@ import { buildCompare, pairSlug } from '@/lib/compare';
 import { parseAsk } from '@/lib/ask/intent';
 import { liveFacts, type CCity, type CEntity, type Corpus, type CRegion } from '@/lib/ask/types';
 import { monthFromWord, monthName, monthsInText } from '@/lib/ask/time';
+import { EMPTY_CARS, filterModels, highestRange, liveCarFacts, lowestPrice, specLabel, type CarCorpus } from '@/lib/cars';
+import { carsMatched } from '@/lib/cars-ask';
 
 /* ===========================================================================
    FactTrail MCP server (Phase 5): read-only tools over the published corpus.
@@ -99,6 +101,22 @@ export const TOOLS = [
     },
     annotations: ro('What is nearby'),
   },
+  {
+    name: 'car_specs',
+    title: 'Electric car specs (India)',
+    description: 'Published specs of electric cars sold in India (claimed range with its test cycle, battery, charging, power, safety rating, warranty, ex-showroom price), each from the manufacturer\'s own specification page with its source and check date. Give a model, or filter by price and range. Returns nothing until models are published.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        model: { type: 'string', description: 'A model name such as "Tata Nexon EV", or a FactTrail car URL. Optional.' },
+        max_price_lakh: { type: 'number', minimum: 1, maximum: 1000, description: 'Lowest ex-showroom price at most this many lakh rupees. Optional.' },
+        min_range_km: { type: 'number', minimum: 1, maximum: 2000, description: 'Claimed range at least this many km. Optional.' },
+        limit: { type: 'integer', minimum: 1, maximum: 20, default: 5 },
+      },
+      additionalProperties: false,
+    },
+    annotations: ro('Electric car specs (India)'),
+  },
 ] as const;
 
 export type ToolName = (typeof TOOLS)[number]['name'];
@@ -151,7 +169,7 @@ export function resolvePlace(corpus: Corpus, text: string): Place | null {
 
 export class ToolError extends Error {}
 
-interface Ctx { corpus: Corpus; base: string; now: Date }
+interface Ctx { corpus: Corpus; base: string; now: Date; cars?: CarCorpus }
 
 const abs = (ctx: Ctx, path: string) => new URL(path, ctx.base).toString();
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -361,8 +379,45 @@ export function runTool(name: string, args: Record<string, unknown>, ctx: Ctx): 
     case 'best_time_to_visit': return bestTime(ctx, args);
     case 'compare': return compareTool(ctx, args);
     case 'nearby': return nearbyTool(ctx, args);
+    case 'car_specs': return carSpecsTool(ctx, args);
     default: throw new ToolError(`unknown tool ${name}`);
   }
+}
+
+/** Phase 6. Published models and live facts only; nothing until a model is published. */
+function carSpecsTool(ctx: Ctx, args: Record<string, unknown>) {
+  const cars = ctx.cars ?? EMPTY_CARS;
+  const limit = Math.min(20, Math.max(1, Number(args.limit ?? 5) || 5));
+  if (!cars.models.length) return { models: [], note: 'No car specs are published on FactTrail yet.' };
+  const text = typeof args.model === 'string' ? args.model.trim() : '';
+  let list = cars.models;
+  if (text) {
+    let path = '';
+    try { path = /^https?:\/\//i.test(text) ? new URL(text).pathname.replace(/\/+$/, '') : ''; } catch { path = ''; }
+    const byPath = path ? cars.models.filter((m) => m.path === path) : [];
+    list = byPath.length ? byPath : cars.models.filter((m) => m.key === text.toLowerCase());
+    if (!list.length) list = carsMatched(cars, text);
+  }
+  const max = typeof args.max_price_lakh === 'number' ? args.max_price_lakh : undefined;
+  const min = typeof args.min_range_km === 'number' ? args.min_range_km : undefined;
+  if (max != null || min != null) {
+    const ok = new Set(filterModels(cars, { priceMaxLakh: max, rangeMinKm: min }, ctx.now).map((m) => m.id));
+    list = list.filter((m) => ok.has(m.id));
+  }
+  list = [...list].sort((a, b) => (lowestPrice(a, ctx.now) ?? Infinity) - (lowestPrice(b, ctx.now) ?? Infinity) || (highestRange(b, ctx.now) ?? 0) - (highestRange(a, ctx.now) ?? 0));
+  return {
+    models: list.slice(0, limit).map((m) => ({
+      name: `${m.brandName} ${m.name}`,
+      key: m.key,
+      url: abs(ctx, m.path),
+      specs: liveCarFacts(m, ctx.now).map((f) => ({
+        spec: specLabel(f), value: f.value, variant: f.variantName, qualifier: f.qualifier,
+        checked: day(f.verifiedAt), expires: day(f.expiresAt),
+        sources: f.sources.slice(0, 2).map((s) => ({ title: s.title, url: s.url, publisher: s.publisher })),
+      })),
+    })),
+    ...(list.length ? {} : { note: 'No published model matches.' }),
+  };
 }
 
 /* ── JSON-RPC ────────────────────────────────────────────────────────────── */
@@ -370,6 +425,8 @@ export function runTool(name: string, args: Record<string, unknown>, ctx: Ctx): 
 type Json = Record<string, unknown>;
 export interface RpcDeps {
   corpus: () => Promise<Corpus>;
+  /** Published cars (Phase 6). Absent = none published. */
+  cars?: () => Promise<CarCorpus>;
   base: string;
   now?: () => Date;
   onToolCall?: (name: string, args: Json, result: Json, ms: number) => void;
@@ -418,7 +475,8 @@ export async function handleRpc(msg: unknown, deps: RpcDeps): Promise<Json | nul
       const started = Date.now();
       try {
         const corpus = await deps.corpus();
-        const result = runTool(name, args, { corpus, base: deps.base, now: deps.now?.() ?? new Date() });
+        const cars = name === 'car_specs' && deps.cars ? await deps.cars() : undefined;
+        const result = runTool(name, args, { corpus, base: deps.base, now: deps.now?.() ?? new Date(), cars });
         deps.onToolCall?.(name, args, { urls: urlsIn(result) }, Date.now() - started);
         return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(result, null, 1) }], structuredContent: result, isError: false } };
       } catch (err) {

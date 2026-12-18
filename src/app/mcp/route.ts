@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { clientIp, isSmoke } from '@/lib/client-ip';
 import { MCP_LIMIT, limiter } from '@/lib/rate-limit';
-import { getPublishedCorpus } from '@/lib/queries';
+import { getPublishedCars, getPublishedCorpus } from '@/lib/queries';
 import { handleRpc } from '@/lib/mcp';
 import { logAsk } from '@/lib/ask/server';
 import { env } from '@/lib/env';
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
   const smoke = isSmoke(req.headers);
   const deps = {
     corpus: getPublishedCorpus,
+    cars: getPublishedCars,
     base: env.NEXT_PUBLIC_SITE_URL,
     onToolCall: (name: string, args: Record<string, unknown>, result: Record<string, unknown>, ms: number) => {
       if (smoke) return;
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   return NextResponse.json(
-    { name: 'FactTrail MCP server', transport: 'streamable-http', endpoint: '/mcp', note: 'POST JSON-RPC 2.0 messages here. Read-only tools: find_place, place_facts, best_time_to_visit, compare, nearby.' },
+    { name: 'FactTrail MCP server', transport: 'streamable-http', endpoint: '/mcp', note: 'POST JSON-RPC 2.0 messages here. Read-only tools: find_place, place_facts, best_time_to_visit, compare, nearby, car_specs.' },
     { status: 405, headers: { ...CORS, Allow: 'POST, OPTIONS' } },
   );
 }

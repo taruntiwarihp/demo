@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from 'react';
 import { deleteFact, reverifyFact, upsertFact } from '@/app/admin/actions';
-import { FACT_TYPES, ttlLabel, type FactTypeKey } from '@/lib/facts';
+import { FACT_TYPES, TRAVEL_FACT_TYPES, ttlLabel, type FactTypeKey } from '@/lib/facts';
 
-const TYPES = Object.entries(FACT_TYPES) as [FactTypeKey, (typeof FACT_TYPES)[FactTypeKey]][];
+const TYPES = TRAVEL_FACT_TYPES.map((t) => [t, FACT_TYPES[t]] as [FactTypeKey, (typeof FACT_TYPES)[FactTypeKey]]);
 
 interface ExistingFact {
   id: number;

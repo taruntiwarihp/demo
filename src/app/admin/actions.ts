@@ -188,7 +188,7 @@ export async function reverifyFact(factId: number) {
     after: { verifiedAt: verifiedAt.toISOString() },
   });
 
-  await touchEntity(fact.entityId);
+  if (fact.entityId != null) await touchEntity(fact.entityId);
   revalidatePath('/', 'layout');
 }
 

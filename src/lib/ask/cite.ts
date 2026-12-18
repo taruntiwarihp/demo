@@ -98,7 +98,7 @@ export function factLine(cite: Citer, e: CEntity, f: CFact, withName = true): Se
   const r = cite.fact(e, f);
   const v = f.value;
   const t: FactTypeKey = f.type;
-  const lead: Record<FactTypeKey, string> = {
+  const lead: Partial<Record<FactTypeKey, string>> = {
     opening_hours: n ? `Hours at ${n}: ` : 'Hours: ',
     duration: n ? `Plan ${v} for ${n}` : `Plan ${v}`,
     crowd: n ? `Crowds at ${n}: ` : 'Crowds: ',
@@ -111,7 +111,7 @@ export function factLine(cite: Citer, e: CEntity, f: CFact, withName = true): Se
     contact: n ? `Contact for ${n}: ` : 'Contact: ',
   };
   if (t === 'duration') return sentence(`${lead[t]}.`, r);
-  return sentence(`${lead[t]}${v}${end(v)}`, r);
+  return sentence(`${lead[t] ?? `${FACT_TYPES[t]?.label ?? t}: `}${v}${end(v)}`, r);
 }
 
 /**

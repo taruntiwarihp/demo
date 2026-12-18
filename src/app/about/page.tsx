@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { SiteFrame } from '@/components/SiteFrame';
 import { SectionHeading, Breadcrumbs, AnswerBox } from '@/components/primitives';
-import { FACT_TYPES, ttlLabel, type FactTypeKey } from '@/lib/facts';
+import { FACT_TYPES, TRAVEL_FACT_TYPES, ttlLabel, type TravelFactTypeKey } from '@/lib/facts';
 import { countVerifiedFacts } from '@/lib/queries';
 import { numberFmt } from '@/lib/format';
 
@@ -16,7 +16,7 @@ export const revalidate = 3600;
 
 export default async function AboutPage() {
   const verifiedCount = await countVerifiedFacts();
-  const types = Object.entries(FACT_TYPES) as [FactTypeKey, (typeof FACT_TYPES)[FactTypeKey]][];
+  const types = TRAVEL_FACT_TYPES.map((t) => [t, FACT_TYPES[t]] as const);
 
   return (
     <SiteFrame verifiedCount={verifiedCount}>
@@ -115,7 +115,7 @@ export default async function AboutPage() {
   );
 }
 
-const REASONS: Record<FactTypeKey, string> = {
+const REASONS: Record<TravelFactTypeKey, string> = {
   price: 'Prices and entry fees change without notice.',
   opening_hours: 'Seasonal and festival changes are common.',
   duration: 'How long a visit takes rarely changes.',

@@ -23,7 +23,8 @@ export type AskKind =
   | 'compare' // "Jaipur vs Udaipur"
   | 'plan' // "2 days in Delhi"
   | 'coverage' // "What can you answer?" or nothing usable
-  | 'unsupported'; // hotels, flights, visas: not what FactTrail records
+  | 'unsupported' // hotels, flights, visas: not what FactTrail records
+  | 'cars'; // Phase 6: "range of Tata Nexon EV", answered by lib/cars-ask.ts from published car facts
 
 export type Unsupported = 'hotels' | 'bookings' | 'visa' | 'weather' | 'safety' | 'nightlife' | 'shopping_prices';
 

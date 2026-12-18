@@ -289,6 +289,18 @@ are pure and unit-tested against `tests/unit/fixtures/corpus-2026-12-18.json`
 - Region best seasons (`states.best_season`) have no source row: answers cite
   them as an editor note on the region page, never as a sourced fact.
 
+## Phase 6: Cars, India EVs (2026-12-18)
+
+- Pages `/cars`, `/cars/{brand}`, `/cars/{brand}/{model}`, `/cars/compare/{a}-vs-{b}` (2–4, no winner),
+  all through `lib/routes.ts`. Only PUBLISHED models show; a draft is a 404. The whole section is
+  noindex, out of the sitemap and nav until 10 models are published (`CARS_INDEX_MIN_MODELS`).
+- Specs only from the manufacturer's own pages (or Bharat NCAP). Never CarDekho, CarWale or any
+  aggregator (`BLOCKED_CAR_HOSTS`). Wikidata (CC0) for identity only.
+- Review in `/admin/cars`: approve/reject each spec; Publish needs a cycle-tagged range, a battery
+  size and 4 live specs (`lib/cars-publish.ts`). Ask answers EV questions and MCP `car_specs`
+  returns models only from published car facts.
+- Pipeline detail: docs/PIPELINE.md, Phase 6.
+
 ## State of play
 
 Local is complete and verified: 84 pre-rendered pages, 8 cities, 32 entries,

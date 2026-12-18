@@ -305,9 +305,9 @@ describe('MCP server', () => {
     expect((await handleRpc({ jsonrpc: '2.0', id: 2, method: 'ping' }, deps))!.result).toEqual({});
     const list = (await handleRpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' }, deps))!;
     const names = (list.result as { tools: { name: string; annotations: { readOnlyHint: boolean } }[] }).tools;
-    expect(names.map((t) => t.name)).toEqual(['find_place', 'place_facts', 'best_time_to_visit', 'compare', 'nearby']);
+    expect(names.map((t) => t.name)).toEqual(['find_place', 'place_facts', 'best_time_to_visit', 'compare', 'nearby', 'car_specs']);
     expect(names.every((t) => t.annotations.readOnlyHint)).toBe(true);
-    expect(TOOLS.length).toBe(5);
+    expect(TOOLS.length).toBe(6);
   });
 
   it('errors: unknown method, unknown tool, bad request, bad month', async () => {

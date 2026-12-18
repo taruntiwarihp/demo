@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { audit, requireRole } from '@/lib/admin-guard';
-import { FACT_TYPES, expiryFor, parseNumeric, type FactTypeKey } from '@/lib/facts';
+import { FACT_TYPES, expiryFor, isCarFactType, parseNumeric, type FactTypeKey } from '@/lib/facts';
 import { routes } from '@/lib/routes';
 import { stateAfterApproval } from '@/lib/city-publish';
 
@@ -64,7 +64,7 @@ export async function approveVersion(versionId: number, formData?: FormData) {
                d.id AS doc_id, d.source_id, d.kind, d.url, d.title, d.licence, d.tier, d.retrieved_at
           FROM fact_candidates fc JOIN raw_documents d ON d.id = fc.raw_document_id
          WHERE fc.id = ${cid} AND fc.entity_id = ${entityId}`);
-      if (!c || c.status !== 'verified' || !(c.type in FACT_TYPES) || !['high', 'medium'].includes(c.confidence ?? '')) continue;
+      if (!c || c.status !== 'verified' || !(c.type in FACT_TYPES) || isCarFactType(c.type) || !['high', 'medium'].includes(c.confidence ?? '')) continue;
       const type = c.type as FactTypeKey;
       let sourceId = c.source_id;
       if (!sourceId) {

@@ -19,7 +19,7 @@
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // routes that exist today
   'about', 'admin', 'api', 'attributions', 'design', 'india', 'saved', 'search',
-  'themes', 'world', 'city',
+  'themes', 'world', 'city', 'cars', 'ask', 'compare', 'plan', 'mcp',
   // files and framework paths
   '_next', 'vendor', 'media', 'fonts', 'icons', 'images', 'static', 'public',
   'sitemap', 'sitemap.xml', 'robots.txt', 'favicon.ico', 'manifest', 'llms.txt',
@@ -87,6 +87,13 @@ function countryRoot(country: string): string {
   return `/${country}`;
 }
 
+/** A brand or model slug under /cars. "compare" is the compare route, never a brand. */
+export const CAR_RESERVED = new Set(['compare']);
+function carSeg(s: string): string {
+  if (!/^[a-z0-9-]+$/.test(s) || CAR_RESERVED.has(s)) throw new Error(`routes: "${s}" cannot be a car slug`);
+  return s;
+}
+
 /**
  * The guide builders take the country LAST with India as the default, so
  * every India call site (and every India URL) is unchanged: for India,
@@ -114,6 +121,12 @@ export const routes = {
   about: () => '/about',
   attributions: () => '/attributions',
   saved: () => '/saved',
+  /** Cars (Phase 6). The brand and model slugs are car_brands / car_models slugs. */
+  cars: () => '/cars',
+  carBrand: (brand: string) => `/cars/${carSeg(brand)}`,
+  carModel: (brand: string, model: string) => `/cars/${carSeg(brand)}/${carSeg(model)}`,
+  /** Keys are "brand-model" ("tata-nexon-ev"); sorted, so every order is one URL. */
+  carCompare: (keys: string[]) => `/cars/compare/${[...keys].map(carSeg).sort().join('-vs-')}`,
   privacy: () => '/privacy',
   disclosure: () => '/disclosure',
   admin: {
@@ -127,6 +140,8 @@ export const routes = {
     queue: () => '/admin/queue',
     search: () => '/admin/search',
     pipeline: () => '/admin/pipeline',
+    cars: () => '/admin/cars',
+    car: (id: number) => `/admin/cars/${id}`,
   },
 } as const;
 

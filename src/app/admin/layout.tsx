@@ -45,6 +45,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <NavLink href={routes.admin.queue()}>Queue</NavLink>
             <NavLink href={routes.admin.pipeline()}>Pipeline</NavLink>
             <NavLink href={routes.admin.cities()}>Cities</NavLink>
+            <NavLink href={routes.admin.cars()}>Cars</NavLink>
             <NavLink href={routes.admin.entities()}>Entries</NavLink>
             <NavLink href={routes.admin.media()}>Media</NavLink>
             <NavLink href={routes.admin.sources()}>Sources</NavLink>
@@ -81,6 +82,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <NavLink href={routes.admin.queue()}>Queue</NavLink>
           <NavLink href={routes.admin.pipeline()}>Pipeline</NavLink>
           <NavLink href={routes.admin.cities()}>Cities</NavLink>
+          <NavLink href={routes.admin.cars()}>Cars</NavLink>
           <NavLink href={routes.admin.entities()}>Entries</NavLink>
           <NavLink href={routes.admin.media()}>Media</NavLink>
           <NavLink href={routes.admin.sources()}>Sources</NavLink>
