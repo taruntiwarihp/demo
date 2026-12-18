@@ -34,6 +34,7 @@ export function Header({
           <nav aria-label="Categories" className="hidden items-center gap-1 md:flex">
             <HeaderLink href={routes.themes()}>Themes</HeaderLink>
             <HeaderLink href={routes.india()}>India</HeaderLink>
+            <HeaderLink href={routes.world()}>World</HeaderLink>
             <HeaderLink href={routes.saved()}>Saved</HeaderLink>
           </nav>
 

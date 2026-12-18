@@ -7,15 +7,15 @@ import { CityCard } from '@/components/cards';
 import { SectionHeading, PillLink } from '@/components/primitives';
 import { AdSlot } from '@/components/AdSlot';
 import { JsonLd, organisationLd, websiteLd } from '@/lib/structured-data';
-import { countVerifiedFacts, getCategoryTileImages, getCities, getHomeHero, getRecentlyVerified, getThemes } from '@/lib/queries';
-import type { ImageRef } from '@/lib/queries';
+import { countVerifiedFacts, getCategoryTileImages, getCities, getCountryPreview, getHomeHero, getRecentlyVerified, getThemes } from '@/lib/queries';
+import type { ImageRef, PreviewCity } from '@/lib/queries';
 import { routes } from '@/lib/routes';
 import { freshnessLabel } from '@/lib/home-helpers';
 
 export const metadata: Metadata = {
-  title: 'FactTrail — India travel, every fact sourced',
+  title: 'FactTrail — India and beyond, every fact sourced',
   description:
-    'Places, food and culture across India. Every price, timing and detail carries a source and an expiry date. Ask the way you would ask a friend.',
+    'Places, food and culture across India, Thailand, the UAE, Singapore and Vietnam. Every price, timing and detail carries a source and an expiry date. Ask the way you would ask a friend.',
   alternates: { canonical: '/' },
 };
 
@@ -25,13 +25,14 @@ export const metadata: Metadata = {
 export const revalidate = 3600;
 
 export default async function HomePage() {
-  const [cities, recent, verifiedCount, themes, heroImage, tileImages] = await Promise.all([
+  const [cities, recent, verifiedCount, themes, heroImage, tileImages, abroad] = await Promise.all([
     getCities({ featuredOnly: true, limit: 8 }),
     getRecentlyVerified(5),
     countVerifiedFacts(),
     getThemes(),
     getHomeHero(),
     getCategoryTileImages(),
+    Promise.all(ABROAD.map(async (c) => ({ ...c, cities: await getCountryPreview(c.slug, 3, 3) }))),
   ]);
 
   const totals = cities.reduce(
@@ -82,7 +83,7 @@ export default async function HomePage() {
             </h1>
 
             <p className="mt-4 max-w-[58ch] text-[16px] leading-relaxed text-canvas/80 md:text-[19px]">
-              Places and food across India — every price, timing and detail carries a source and an
+              Places and food across India and beyond — every price, timing and detail carries a source and an
               expiry date. Ask the way you would ask a friend.
             </p>
 
@@ -162,6 +163,22 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* ── beyond India ────────────────────────────────────────────────── */}
+      {abroad.some((c) => c.cities.length > 0) && (
+        <section className="wg-shell pb-16 md:pb-24">
+          <SectionHeading
+            title="Beyond India"
+            meta="Places we are checking now. Full guides come once every fact has a source and a date."
+            action={<PillLink href={routes.world()} variant="outline">World map</PillLink>}
+          />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {abroad.filter((c) => c.cities.length > 0).map((c) => (
+              <CountryTile key={c.slug} slug={c.slug} name={c.name} cities={c.cities} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ── themes ──────────────────────────────────────────────────────── */}
       {themes.length > 0 && (
@@ -295,4 +312,45 @@ function FreshnessTag({ expiresAt, verifiedAt }: { expiresAt: Date; verifiedAt: 
   const cls =
     tone === 'ok' ? 'text-verified' : tone === 'warn' ? 'text-warn' : 'text-muted';
   return <span className={`flex-none text-[12px] font-semibold ${cls}`}>{label}</span>;
+}
+
+/* Wave 1 countries, in the owner's order (2026-12-16). */
+const ABROAD = [
+  { slug: 'united-arab-emirates', name: 'UAE' },
+  { slug: 'thailand', name: 'Thailand' },
+  { slug: 'singapore', name: 'Singapore' },
+  { slug: 'vietnam', name: 'Vietnam' },
+];
+
+function CountryTile({ slug, name, cities }: { slug: string; name: string; cities: PreviewCity[] }) {
+  const image = cities[0]?.places[0]?.image ?? cities[0]?.image ?? null;
+  const places = cities.reduce((n, c) => n + c.places.length, 0);
+  return (
+    <article className="wg-card wg-card-hover flex h-full flex-col overflow-hidden">
+      <Link href={routes.country(slug)} className="flex h-full flex-col focus-visible:outline-offset-[-2px]">
+        <div className="relative aspect-[4/3] w-full">
+          <SmartImage image={image} alt={name} placeholderLabel={name} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="size-full" />
+        </div>
+        <div className="flex flex-1 flex-col gap-2 p-5">
+          <h3 className="font-display text-[22px] font-semibold leading-tight">{name}</h3>
+          <ul className="space-y-1.5 text-[14px] leading-snug text-ink-soft">
+            {cities.map((c) => (
+              <li key={c.id}>
+                <span className="font-semibold text-ink">{c.name}</span>
+                {c.places.length > 0 && <> · {c.places.map((p) => p.name).join(', ')}</>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-auto border-t border-line pt-3 text-[12px] text-muted">
+            {cities.length} {cities.length === 1 ? 'city' : 'cities'} · {places} places being checked
+          </p>
+          {image && (
+            <p className="truncate text-[11px] text-muted" title={image.attribution}>
+              Photo: {[image.author, image.license].filter(Boolean).join(' · ')}
+            </p>
+          )}
+        </div>
+      </Link>
+    </article>
+  );
 }

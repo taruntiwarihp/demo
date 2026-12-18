@@ -83,6 +83,7 @@ export function MobileNav({ showSearch }: { showSearch: boolean }) {
               </Link>
             )}
             <SheetLink href={routes.india()}>India</SheetLink>
+            <SheetLink href={routes.world()}>World</SheetLink>
             <SheetLink href={routes.themes()}>Themes</SheetLink>
             <SheetLink href={routes.saved()}>Saved</SheetLink>
             <SheetLink href={routes.about()}>How we verify</SheetLink>
