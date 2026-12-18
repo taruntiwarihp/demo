@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, pool } from '../src/db';
-import { cities, entities, entityImages, images, states } from '../src/db/schema';
+import { cities, countries, entities, entityImages, images, states } from '../src/db/schema';
 import { searchImages, storeImage, attachImage, availableProviders } from '../src/lib/images/acquire';
 import { wikimediaFile } from '../src/lib/images/providers/wikimedia';
 
@@ -18,6 +18,8 @@ import { wikimediaFile } from '../src/lib/images/providers/wikimedia';
  *   npm run images:fetch -- --wave0      wave 0 (Phase 4): the target cities in data/india-wave0.json
  *                                        and their draft places too; a place's own Wikidata image
  *                                        (P18) is tried before a search
+ *   npm run images:fetch -- --wave1      wave 1: the UAE, Thailand, Singapore and Vietnam cities in
+ *                                        data/wave1.json, the same way (searches name the country)
  *
  * Dry-run by default is deliberate for anything that writes; here the default
  * is live because the job only ever *adds* assets and never replaces a cleared
@@ -40,11 +42,13 @@ const DRY = flag('dry');
 const DO_GALLERY = flag('gallery');
 const ONLY_CITY = value('city');
 const LIMIT = Number(value('limit') ?? '0') || Infinity;
-const WAVE0 = flag('wave0');
+const WAVE1 = flag('wave1');
+/** Either wave: the target cities of the file and their draft places. */
+const WAVE0 = flag('wave0') || WAVE1;
 /** Unpublished entries that may get a hero in wave 0 (G6 needs one before an editor sees the page). */
 const WAVE0_STATES = ['published', 'research', 'draft', 'ai_draft', 'editor_review', 'approved'] as const;
 const WAVE0_GEONAMES: number[] = WAVE0
-  ? (JSON.parse(readFileSync(path.join(process.cwd(), 'data', 'india-wave0.json'), 'utf8')) as { cities: { geonamesId: number }[] })
+  ? (JSON.parse(readFileSync(path.join(process.cwd(), 'data', WAVE1 ? 'wave1.json' : 'india-wave0.json'), 'utf8')) as { cities: { geonamesId: number }[] })
       .cities.map((c) => c.geonamesId)
   : [];
 
@@ -112,9 +116,10 @@ async function main() {
   // cannot render, so a row that exists but is blocked leaves the page looking
   // exactly as broken as no row at all, and must be retried.
   const cityRows = await db
-    .select({ id: cities.id, name: cities.name, slug: cities.slug, stateName: states.name })
+    .select({ id: cities.id, name: cities.name, slug: cities.slug, stateName: states.name, countryName: countries.name })
     .from(cities)
     .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(
       and(
         WAVE0 ? inArray(cities.geonamesId, WAVE0_GEONAMES) : eq(cities.state, 'published'),
@@ -133,9 +138,12 @@ async function main() {
     if (done >= LIMIT) break;
     // City name plus state disambiguates: "Panaji" alone is thin, and
     // "Jodhpur India" avoids the American town of the same name.
+    // Wave 1: the country is named instead of India (and a city-state is not named twice).
+    const land = city.countryName;
+    const region = city.stateName === city.name ? '' : ` ${city.stateName}`;
     const queries = [
-      `${city.name} ${city.stateName} India cityscape`,
-      `${city.name} India city`,
+      `${city.name}${land === 'India' ? ` ${city.stateName}` : region} ${land} cityscape`,
+      `${city.name} ${land} city`,
       `${city.name} ${city.stateName}`,
     ];
     // One bad record (an odd credit line, a provider hiccup) must not end the whole run.
@@ -158,6 +166,7 @@ async function main() {
       category: entities.category,
       cityName: cities.name,
       citySlug: cities.slug,
+      countryName: countries.name,
       hasHero: sql<boolean>`EXISTS (
         SELECT 1 FROM entity_images ei JOIN images i ON i.id = ei.image_id
         WHERE ei.entity_id = ${entities.id} AND ei.role = 'hero' AND i.cleared_at IS NOT NULL
@@ -173,6 +182,8 @@ async function main() {
     })
     .from(entities)
     .innerJoin(cities, eq(cities.id, entities.cityId))
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
     .where(
       and(
         WAVE0
@@ -209,16 +220,17 @@ async function main() {
 
     // A named monument searches better by its own name; a dish or a generic
     // type needs the city to avoid landing on the wrong continent.
+    const india = e.countryName === 'India';
     const primary =
       e.category === 'food' && e.typeLabel === 'Dish'
-        ? `${e.name} Indian food`
+        ? `${e.name} ${india ? 'Indian' : e.countryName} food`
         : `${e.name} ${e.cityName}`;
 
     const queries = [primary];
     // Fall back to the signature dish, then to the category in that city.
-    if (e.signature) queries.push(`${e.signature} Indian food`);
-    if (e.category === 'food') queries.push(`${e.cityName} street food India`);
-    else queries.push(`${e.typeLabel} ${e.cityName} India`);
+    if (e.signature) queries.push(`${e.signature} ${india ? 'Indian' : e.countryName} food`);
+    if (e.category === 'food') queries.push(`${e.cityName} street food ${e.countryName}`);
+    else queries.push(`${e.typeLabel} ${e.cityName} ${e.countryName}`);
 
     try {
       await acquireFor(queries, {

@@ -1,0 +1,24 @@
+{
+  "about": "Phase 4 wave 1: UAE, Thailand, Singapore, Vietnam (owner order). Matched to the imported GeoNames rows by geonamesId (never by DB id), checked 2026-12-18: all 14 cities are in cities15000, none skipped. radiusKm overrides the population radius where the GeoNames point is off the visitor centre (Dubai's point is in Al Quoz, 14 km from Burj Khalifa and 20 km from the Creek). Ha Long is the city; the bay is found as a place near it. Discovery uses the wave 1 class list (src/pipeline/discover.ts WAVE1_EXTRA_CLASSES) after the India one, leaves out shipwrecks and office buildings, skips the city's own island and keeps at most 4 entries of one type per city. Sharjah's radius is 7 km so Dubai and Ajman places stay out.",
+  "wave": 1,
+  "perCity": 13,
+  "cities": [
+    { "name": "Dubai", "country": "united-arab-emirates", "geonamesId": 292223, "radiusKm": 22 },
+    { "name": "Abu Dhabi", "country": "united-arab-emirates", "geonamesId": 292968, "radiusKm": 18 },
+    { "name": "Sharjah", "country": "united-arab-emirates", "geonamesId": 292672, "radiusKm": 7 },
+
+    { "name": "Bangkok", "country": "thailand", "geonamesId": 1609350 },
+    { "name": "Phuket", "country": "thailand", "geonamesId": 1151254, "radiusKm": 18 },
+    { "name": "Chiang Mai", "country": "thailand", "geonamesId": 1153671, "radiusKm": 12 },
+    { "name": "Pattaya", "country": "thailand", "geonamesId": 1614295, "radiusKm": 10 },
+    { "name": "Krabi", "country": "thailand", "geonamesId": 1152633, "radiusKm": 25 },
+
+    { "name": "Singapore", "country": "singapore", "geonamesId": 1880252 },
+
+    { "name": "Hanoi", "country": "vietnam", "geonamesId": 1581130 },
+    { "name": "Ho Chi Minh City", "country": "vietnam", "geonamesId": 1566083, "radiusKm": 14 },
+    { "name": "Da Nang", "country": "vietnam", "geonamesId": 1583992, "radiusKm": 14 },
+    { "name": "Hoi An", "country": "vietnam", "geonamesId": 1580541, "radiusKm": 8 },
+    { "name": "Ha Long", "country": "vietnam", "geonamesId": 1580410, "radiusKm": 20 }
+  ]
+}

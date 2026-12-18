@@ -77,6 +77,48 @@ export const CLASS_MAP: [string, ClassInfo][] = [
   ['Q24398318', { category: 'culture', typeKey: 'shrine', typeLabel: 'Place of worship' }],
   ['Q1370598', { category: 'culture', typeKey: 'shrine', typeLabel: 'Place of worship' }],
 ];
+
+/**
+ * Wave 1 (UAE, Thailand, Singapore, Vietnam): classes a visitor goes to there
+ * that the India list leaves out (Burj Khalifa is a skyscraper, Ha Long Bay a
+ * bay, Hoi An an old town). Appended AFTER the India list, so they never relabel
+ * an item the India list already matches; India discovery does not use them, so
+ * a re-run for India finds exactly what it found before. Ids checked against the
+ * Wikidata API on 2026-12-18.
+ */
+export const WAVE1_EXTRA_CLASSES: [string, ClassInfo][] = [
+  ['Q199451', { category: 'culture', typeKey: 'temple', typeLabel: 'Pagoda' }],
+  ['Q676050', { category: 'places', typeKey: 'landmark', typeLabel: 'Old town' }],
+  ['Q15243209', { category: 'places', typeKey: 'landmark', typeLabel: 'Historic district' }],
+  ['Q1440300', { category: 'places', typeKey: 'landmark', typeLabel: 'Observation tower' }],
+  ['Q12280', { category: 'places', typeKey: 'landmark', typeLabel: 'Bridge' }],
+  ['Q483453', { category: 'places', typeKey: 'landmark', typeLabel: 'Fountain' }],
+  ['Q2281788', { category: 'places', typeKey: 'park', typeLabel: 'Aquarium' }],
+  ['Q2416723', { category: 'places', typeKey: 'park', typeLabel: 'Theme park' }],
+  ['Q194195', { category: 'places', typeKey: 'park', typeLabel: 'Amusement park' }],
+  ['Q39594', { category: 'places', typeKey: 'beach', typeLabel: 'Bay' }],
+  ['Q23442', { category: 'places', typeKey: 'beach', typeLabel: 'Island' }],
+  ['Q35509', { category: 'places', typeKey: 'landmark', typeLabel: 'Cave' }],
+  ['Q31374404', { category: 'places', typeKey: 'market', typeLabel: 'Shopping mall' }],
+  ['Q11315', { category: 'places', typeKey: 'market', typeLabel: 'Shopping centre' }],
+];
+
+/**
+ * Wave 1 leaves these out: a shipwreck (HMS Stoic off Phuket) or an office
+ * tower is not somewhere a visitor goes. Skyscrapers are not in the wave 1
+ * list at all for the same reason; the ones people visit (Burj Khalifa) are
+ * also landmarks or observation towers in Wikidata.
+ */
+export const WAVE1_EXCLUDE_CLASSES = ['Q852190', 'Q1021645'];
+
+/** At most this many entries of one type per city in wave 1 (Da Nang has a dozen bridges). */
+export const WAVE1_MAX_PER_TYPE = 4;
+
+/** The class list a wave uses: India's for wave 0, India's plus the wave 1 additions after it. */
+export function classMapFor(wave: number | undefined): [string, ClassInfo][] {
+  return wave && wave >= 1 ? [...CLASS_MAP, ...WAVE1_EXTRA_CLASSES] : CLASS_MAP;
+}
+
 const CLASS_RANK = new Map(CLASS_MAP.map(([q], i) => [q, i]));
 const CLASS_INFO = new Map(CLASS_MAP);
 
@@ -97,8 +139,14 @@ export function radiusFor(population: number | null | undefined, override?: numb
  * required: it is the research text the pipeline later reads, and a fair
  * notability floor. Demolished or dissolved items (P576) are left out.
  */
-export function buildSparql(center: { lat: number; lon: number }, radiusKm: number, limit = 300): string {
-  const classes = CLASS_MAP.map(([q]) => `wd:${q}`).join(' ');
+export function buildSparql(
+  center: { lat: number; lon: number }, radiusKm: number, limit = 300,
+  classMap: [string, ClassInfo][] = CLASS_MAP, exclude: string[] = [],
+): string {
+  const classes = classMap.map(([q]) => `wd:${q}`).join(' ');
+  const excluded = exclude.length
+    ? `\n  FILTER NOT EXISTS { ?item wdt:P31/wdt:P279? ?no . VALUES ?no { ${exclude.map((q) => `wd:${q}`).join(' ')} } }`
+    : '';
   return `SELECT ?item ?itemLabel ?coord ?links ?class ?image ?article WHERE {
   SERVICE wikibase:around {
     ?item wdt:P625 ?coord .
@@ -108,7 +156,7 @@ export function buildSparql(center: { lat: number; lon: number }, radiusKm: numb
   ?item wdt:P31 ?inst .
   ?inst wdt:P279? ?class .
   VALUES ?class { ${classes} }
-  FILTER NOT EXISTS { ?item wdt:P576 ?ended . }
+  FILTER NOT EXISTS { ?item wdt:P576 ?ended . }${excluded}
   ?item wikibase:sitelinks ?links .
   ?article schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> .
   OPTIONAL { ?item wdt:P18 ?image . }
@@ -151,7 +199,9 @@ export function commonsFileName(url: string | undefined): string | null {
 }
 
 /** Rows (one per item × class × image) → one item each, with its most specific class. */
-export function parseSparql(json: SparqlJson): DiscoveredItem[] {
+export function parseSparql(json: SparqlJson, classMap?: [string, ClassInfo][]): DiscoveredItem[] {
+  const rankOf = classMap ? new Map(classMap.map(([q], i) => [q, i])) : CLASS_RANK;
+  const infoOf = classMap ? new Map(classMap) : CLASS_INFO;
   const byId = new Map<string, DiscoveredItem & { rank: number }>();
   for (const b of json.results?.bindings ?? []) {
     const qid = b.item?.value.match(/(Q\d+)$/)?.[1];
@@ -161,9 +211,9 @@ export function parseSparql(json: SparqlJson): DiscoveredItem[] {
     if (!qid || !cls || !pt || !name) continue;
     // No English label: the label service echoes the id back.
     if (/^Q\d+$/.test(name)) continue;
-    const info = CLASS_INFO.get(cls);
+    const info = infoOf.get(cls);
     if (!info) continue;
-    const rank = CLASS_RANK.get(cls)!;
+    const rank = rankOf.get(cls)!;
     const links = Number(b.links?.value ?? 0) || 0;
     const enwiki = b.article?.value ? decodeURIComponent(b.article.value.replace(/^https?:\/\/en\.wikipedia\.org\/wiki\//, '')).replace(/_/g, ' ') : null;
     const cur = byId.get(qid);
@@ -201,8 +251,15 @@ export function samePlace(a: { name: string; lat: number | null; lon: number | n
 }
 
 /** Inside the radius, best-linked first, one item per name and per spot, top `n`. Ties break on the id so a re-run picks the same set. */
-export function pickTop(items: DiscoveredItem[], center: { lat: number; lon: number }, radiusKm: number, n: number): DiscoveredItem[] {
+export function pickTop(
+  items: DiscoveredItem[], center: { lat: number; lon: number }, radiusKm: number, n: number,
+  opts: { maxPerType?: number; cityName?: string } = {},
+): DiscoveredItem[] {
   const seen = new Set<string>();
+  const perType = new Map<string, number>();
+  // Wave 1: the city's own island ("Singapore Island", "Phuket") is the city, not a place in it.
+  const cityKey = opts.cityName ? nameKey(opts.cityName) : null;
+  const isTheCity = (k: string) => !!cityKey && (k === cityKey || k === `${cityKey} island`);
   const out: DiscoveredItem[] = [];
   const sorted = [...items].sort((a, b) => b.sitelinks - a.sitelinks || Number(a.qid.slice(1)) - Number(b.qid.slice(1)));
   for (const it of sorted) {
@@ -211,7 +268,10 @@ export function pickTop(items: DiscoveredItem[], center: { lat: number; lon: num
     if (haversineKm(center, it) > radiusKm + 0.05) continue;
     const k = nameKey(it.name);
     if (!k || seen.has(k)) continue;
+    if (isTheCity(k)) continue;
     if (out.some((o) => samePlace(o, it))) continue;
+    if (opts.maxPerType && (perType.get(it.info.typeLabel) ?? 0) >= opts.maxPerType) continue;
+    perType.set(it.info.typeLabel, (perType.get(it.info.typeLabel) ?? 0) + 1);
     seen.add(k);
     out.push(it);
   }

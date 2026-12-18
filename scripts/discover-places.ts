@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import {
-  buildSparql, parseSparql, pickTop, planDiscovery, radiusFor, slugify, uniqueSlug,
+  buildSparql, classMapFor, parseSparql, WAVE1_EXCLUDE_CLASSES, WAVE1_MAX_PER_TYPE, pickTop, planDiscovery, radiusFor, slugify, uniqueSlug,
   type ExistingEntity, type SparqlJson,
 } from '../src/pipeline/discover.ts';
 import { fetchWikidata, searchWikidata, wikidataMatches } from '../src/pipeline/collect.ts';
@@ -16,6 +16,7 @@ import { fetchWikidata, searchWikidata, wikidataMatches } from '../src/pipeline/
  *   npx tsx scripts/discover-places.ts                       every target city
  *   npx tsx scripts/discover-places.ts --cities agra,kolkata
  *   npx tsx scripts/discover-places.ts --verify-ids [--dry]  check stored Wikidata ids, fix wrong ones
+ *   npx tsx scripts/discover-places.ts --file data/wave1.json [--dry]   wave 1 (UAE, Thailand, Singapore, Vietnam)
  *
  * Wikidata Query Service only (CC0), one query per city, a pause between
  * cities, retries with backoff on 429 / 5xx. Idempotent: an item already
@@ -28,12 +29,13 @@ const args = process.argv.slice(2);
 const flag = (n: string) => args.includes(`--${n}`);
 const value = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
 const DRY = flag('dry');
+const FILE = value('file') || 'data/india-wave0.json';
 const ONLY = value('cities')?.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const UA = process.env.DISCOVERY_USER_AGENT || 'FactTrailBot/0.1 (+https://facttrailfacts.com/about; low-rate research queries)';
 const ENDPOINT = 'https://query.wikidata.org/sparql';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface TargetFile { perCity: number; cities: { name: string; geonamesId: number; radiusKm?: number; published?: boolean }[] }
+interface TargetFile { wave?: number; perCity: number; cities: { name: string; geonamesId: number; radiusKm?: number; published?: boolean }[] }
 interface CityRow { id: number; name: string; slug: string; state_id: number; lat: number; lon: number; population: number | null; state: string; geonames_id: number }
 
 async function sparql(query: string): Promise<SparqlJson> {
@@ -107,7 +109,10 @@ async function main() {
   try {
     if (flag('verify-ids')) { await verifyIds(pool); return; }
 
-    const file = JSON.parse(readFileSync(path.join(process.cwd(), 'data', 'india-wave0.json'), 'utf8')) as TargetFile;
+    const file = JSON.parse(readFileSync(path.resolve(process.cwd(), FILE), 'utf8')) as TargetFile;
+    const classMap = classMapFor(file.wave);
+    const wave1 = (file.wave ?? 0) >= 1;
+    const exclude = wave1 ? WAVE1_EXCLUDE_CLASSES : [];
     const perCity = Number(value('per-city') || file.perCity || 12);
     const targets = file.cities.filter((c) => !ONLY || ONLY.includes(c.name.toLowerCase()) || ONLY.includes(slugify(c.name)));
     const cityRows = (await pool.query<CityRow>(
@@ -127,7 +132,8 @@ async function main() {
       const center = { lat: city.lat, lon: city.lon };
       let items;
       try {
-        items = pickTop(parseSparql(await sparql(buildSparql(center, radius))), center, radius, perCity);
+        items = pickTop(parseSparql(await sparql(buildSparql(center, radius, 300, classMap, exclude)), classMap), center, radius, perCity,
+          wave1 ? { maxPerType: WAVE1_MAX_PER_TYPE, cityName: city.name } : {});
       } catch (err) {
         summary.push({ city: t.name, found: 0, created: 0, linked: 0, skipped: 0, error: (err as Error).message });
         continue;
@@ -168,7 +174,7 @@ async function main() {
             taken.set(it.info.category, set);
             const slug = uniqueSlug(slugify(it.name), set);
             set.add(slug);
-            const attrs = { discovery: { source: 'wikidata', sitelinks: it.sitelinks, enwiki: it.enwiki, imageFile: it.imageFile, radiusKm: radius, at: new Date().toISOString() } };
+            const attrs = { discovery: { source: 'wikidata', wave: file.wave ?? 0, sitelinks: it.sitelinks, enwiki: it.enwiki, imageFile: it.imageFile, radiusKm: radius, at: new Date().toISOString() } };
             entityId = (await client.query<{ id: number }>(
               `INSERT INTO entities (city_id, state_id, category, slug, name, type_key, type_label, lat, lon, wikidata_id, state, popularity, attrs)
                VALUES ($1, $2, $3::category_slug, $4, $5, $6, $7, $8, $9, $10, 'research', $11, $12::jsonb)
