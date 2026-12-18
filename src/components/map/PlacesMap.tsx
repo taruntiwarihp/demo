@@ -117,13 +117,15 @@ export function PlacesMap({ points, label }: { points: MapPoint[]; label: string
         <div className="absolute inset-0">
           <div ref={mapEl} className="h-full w-full" />
         </div>
-        {status !== 'ready' && (
+        {status === 'failed' ? (
           <p className="absolute inset-0 grid place-items-center px-6 text-center text-[14px] text-ink-soft" aria-live="polite">
-            {status === 'failed'
-              ? 'The map could not load on this device. Every place is in the list.'
-              : 'Loading map…'}
+            The map could not load on this device. Every place is in the list.
           </p>
-        )}
+        ) : status !== 'ready' ? (
+          <div className="wg-skeleton absolute inset-0" aria-hidden>
+            <span className="sr-only">Loading the map</span>
+          </div>
+        ) : null}
       </div>
 
       <ol

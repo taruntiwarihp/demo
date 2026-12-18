@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { EntityGuide, entityGuideMetadata } from '@/components/guide/EntityGuide';
-import { getEntity, getEntityPreview } from '@/lib/queries';
+import { getEntity, getEntityPreview, getPreviewCoords } from '@/lib/queries';
 import { EntityPreviewPage, entityPreviewMetadata } from '@/components/world/StubPages';
 import { isCategory, isReservedSlug } from '@/lib/routes';
 
@@ -34,5 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ForeignEntityPage({ params }: Props) {
   const d = await load(await params);
   if (!d) notFound();
-  return d.kind === 'guide' ? <EntityGuide entity={d.entity} /> : <EntityPreviewPage e={d.preview} />;
+  if (d.kind === 'guide') return <EntityGuide entity={d.entity} />;
+  const coords = await getPreviewCoords(d.preview.others.map((p) => p.id));
+  return <EntityPreviewPage e={d.preview} coords={coords} />;
 }

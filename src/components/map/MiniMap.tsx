@@ -113,11 +113,11 @@ export function MiniMap({ pins, label, line = false, height = 280 }: { pins: Min
       style={{ height }}
     >
       <div ref={el} className="absolute inset-0" />
-      {status !== 'ready' && (
-        <p className="absolute inset-0 grid place-items-center text-[13px] text-muted">
-          {status === 'failed' ? 'The map could not load. The list has every stop.' : 'Loading map…'}
-        </p>
-      )}
+      {status === 'failed' ? (
+        <p className="absolute inset-0 grid place-items-center px-4 text-center text-[13px] text-muted">The map could not load. The list has every stop.</p>
+      ) : status !== 'ready' ? (
+        <div className="wg-skeleton absolute inset-0" aria-hidden />
+      ) : null}
     </div>
   );
 }

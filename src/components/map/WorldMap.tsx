@@ -6,7 +6,10 @@ import { routes } from '@/lib/routes';
 
 const KINDS = ['covered', 'capital', 'city'] as const;
 
-function unpack(packed: PackedPoints): GeoPoint[] {
+/** A gazetteer point, or a place we are still checking (a noindex preview). */
+export type MapPoint = Omit<GeoPoint, 'kind'> & { kind: GeoPoint['kind'] | 'place' };
+
+function unpack(packed: PackedPoints): MapPoint[] {
   return packed.p.map(([name, ci, region, city, lat, lon, k]) => {
     const [countrySlug, countryName] = packed.c[ci] ?? ['', ''];
     return { name, sub: countryName, href: routes.place(countrySlug, region, city), lat, lon, kind: KINDS[k] };
@@ -31,14 +34,17 @@ export function WorldMap({
   packed,
   label,
   focus,
+  maxZoom = 7,
   className = 'h-[320px] sm:h-[380px]',
 }: {
-  points?: GeoPoint[];
+  points?: MapPoint[];
   /** /world sends its ~930 points packed (see PackedPoints). */
   packed?: PackedPoints;
   label: string;
   /** Centre here at city zoom instead of fitting every point. */
   focus?: { lat: number; lon: number; zoom?: number };
+  /** Closest zoom when fitting every point (a city's places want ~13). */
+  maxZoom?: number;
   className?: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -82,7 +88,7 @@ export function WorldMap({
       if (!focus && points.length > 1) {
         const bounds = new maplibregl.LngLatBounds();
         for (const p of points) bounds.extend([p.lon, p.lat]);
-        map.fitBounds(bounds, { padding: 32, maxZoom: 7, duration: 0 });
+        map.fitBounds(bounds, { padding: 40, maxZoom, duration: 0 });
       }
 
       map.once('load', () => {
@@ -103,7 +109,7 @@ export function WorldMap({
           id: 'places',
           type: 'circle',
           source: 'places',
-          filter: ['!=', ['get', 'kind'], 'covered'],
+          filter: ['match', ['get', 'kind'], ['capital', 'city'], true, false],
           paint: {
             'circle-radius': [
               'interpolate', ['linear'], ['zoom'],
@@ -114,6 +120,19 @@ export function WorldMap({
             'circle-stroke-color': '#FFFFFF',
             'circle-stroke-width': 1,
             'circle-opacity': 0.8,
+          },
+        });
+        // Places being checked: brand-deep, above the gazetteer cities.
+        map.addLayer({
+          id: 'places-checking',
+          type: 'circle',
+          source: 'places',
+          filter: ['==', ['get', 'kind'], 'place'],
+          paint: {
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 4, 10, 8],
+            'circle-color': '#B24A00',
+            'circle-stroke-color': '#FFFFFF',
+            'circle-stroke-width': 2,
           },
         });
         // Covered cities draw on top of everything else.
@@ -143,15 +162,15 @@ export function WorldMap({
           name.textContent = p.name;
           const sub = document.createElement('p');
           sub.className = 'ft-popup-sub';
-          sub.textContent = p.kind === 'covered' ? `${p.sub} · full guide` : p.sub;
+          sub.textContent = p.kind === 'covered' ? `${p.sub} · full guide` : p.kind === 'place' ? `${p.sub} · facts being checked` : p.sub;
           const link = document.createElement('a');
           link.href = p.href;
           link.className = 'ft-popup-link';
-          link.textContent = p.kind === 'covered' ? 'Open guide →' : 'Open place card →';
+          link.textContent = p.kind === 'covered' ? 'Open guide →' : p.kind === 'place' ? 'Open preview →' : 'Open place card →';
           box.append(name, sub, link);
           popup.setLngLat([p.lon, p.lat]).setDOMContent(box).addTo(map);
         };
-        for (const layer of ['places', 'places-covered']) {
+        for (const layer of ['places', 'places-checking', 'places-covered']) {
           map.on('click', layer, open);
           map.on('mouseenter', layer, () => map && (map.getCanvas().style.cursor = 'pointer'));
           map.on('mouseleave', layer, () => map && (map.getCanvas().style.cursor = ''));
@@ -178,7 +197,7 @@ export function WorldMap({
       io.disconnect();
       map?.remove();
     };
-  }, [points, focus]);
+  }, [points, focus, maxZoom]);
 
   if (points.length === 0) return null;
 
@@ -187,11 +206,15 @@ export function WorldMap({
       <div className="absolute inset-0">
         <div ref={mapEl} className="h-full w-full" />
       </div>
-      {status !== 'ready' && (
+      {status === 'failed' ? (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-[14px] text-ink-soft" aria-live="polite">
-          {status === 'failed' ? 'The map could not load on this device. Every place is in the list.' : 'Loading map…'}
+          The map could not load on this device. Every place is in the list.
         </p>
-      )}
+      ) : status !== 'ready' ? (
+        <div className="wg-skeleton absolute inset-0" aria-hidden>
+          <span className="sr-only">Loading the map</span>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1513,3 +1513,63 @@ export async function getEntityPreview(countrySlug: string, regionSlug: string, 
   ]);
   return { ...row, image: imgs.get(row.id) ?? null, others: others.get(row.cityId) ?? [] };
 }
+
+/* ── preview helpers for the place cards and /world (agent C, 2026-12-18) ── */
+
+/** Coordinates of places being checked, for the map on a country or city card. */
+export async function getPreviewCoords(entityIds: number[]): Promise<Map<number, { lat: number; lon: number }>> {
+  const out = new Map<number, { lat: number; lon: number }>();
+  if (entityIds.length === 0) return out;
+  const rows = await db
+    .select({ id: entities.id, lat: entities.lat, lon: entities.lon })
+    .from(entities)
+    .where(and(inArray(entities.id, entityIds), inArray(entities.state, [...PREVIEW_STATES]), isNotNull(entities.lat), isNotNull(entities.lon)));
+  for (const r of rows) if (r.lat != null && r.lon != null) out.set(r.id, { lat: r.lat, lon: r.lon });
+  return out;
+}
+
+export interface PreviewCountry {
+  slug: string;
+  name: string;
+  /** Places being checked there (any city). */
+  places: number;
+  /** Cities that have at least one. */
+  cities: number;
+  /** The first place's own photo, or null. */
+  image: ImageRef | null;
+  /** Names of the top cities, most places first. */
+  topCities: string[];
+}
+
+const previewCountryCache = globalThis as unknown as { __ftPreviewCountries?: { at: number; rows: PreviewCountry[] } };
+
+/** Countries outside India with places being checked: /world's "Being added" list. */
+export async function getPreviewCountries(): Promise<PreviewCountry[]> {
+  const hit = previewCountryCache.__ftPreviewCountries;
+  if (hit && Date.now() - hit.at < GEO_TTL_MS) return hit.rows;
+  const rows = await db
+    .select({
+      slug: countries.slug,
+      name: countries.name,
+      places: sql<number>`COUNT(${entities.id})::int`,
+      cities: sql<number>`COUNT(DISTINCT ${cities.id})::int`,
+    })
+    .from(entities)
+    .innerJoin(cities, eq(cities.id, entities.cityId))
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(inArray(entities.state, [...PREVIEW_STATES]), ne(countries.slug, INDIA)))
+    .groupBy(countries.id)
+    .orderBy(desc(sql`COUNT(${entities.id})`), asc(countries.name))
+    .limit(12);
+  const out = await Promise.all(rows.map(async (r) => {
+    const preview = await getCountryPreview(r.slug, 3, 1);
+    return {
+      ...r,
+      image: preview[0]?.places[0]?.image ?? null,
+      topCities: preview.map((c) => c.name),
+    };
+  }));
+  previewCountryCache.__ftPreviewCountries = { at: Date.now(), rows: out };
+  return out;
+}

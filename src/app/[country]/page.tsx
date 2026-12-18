@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CountryStubPage, countryStubMetadata } from '@/components/world/StubPages';
-import { getCountryPreview, getCountryStub } from '@/lib/queries';
+import { getCountryPreview, getCountryStub, getPreviewCoords } from '@/lib/queries';
 import { isReservedSlug } from '@/lib/routes';
 
 /**
@@ -33,5 +33,6 @@ export default async function CountryPage({ params }: Props) {
   const d = await load((await params).country);
   if (!d) notFound();
   const preview = await getCountryPreview(d.country.slug);
-  return <CountryStubPage d={d} preview={preview} />;
+  const coords = await getPreviewCoords(preview.flatMap((c) => c.places.map((p) => p.id)));
+  return <CountryStubPage d={d} preview={preview} coords={coords} />;
 }
