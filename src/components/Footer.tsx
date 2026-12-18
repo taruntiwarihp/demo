@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { routes } from '@/lib/routes';
+import { Logo } from '@/components/Logo';
 
 export function Footer() {
   const year = new Date().getFullYear();
@@ -7,33 +8,31 @@ export function Footer() {
   return (
     <footer className="mt-24 border-t border-line bg-sunk">
       <div className="wg-shell py-12 md:py-16">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span
-                aria-hidden
-                className="block size-[22px] rounded-md"
-                style={{ background: 'linear-gradient(140deg,#FF8A1F,#FF5A36 55%,#0FB5A0)' }}
-              />
-              <span className="font-display text-[19px] font-bold">FactTrail</span>
-            </div>
-            <p className="mt-3 max-w-[44ch] text-[14px] leading-relaxed text-ink-soft">
-              Every claim sourced and dated. Affiliate links disclosed, never above the fold.
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-1">
+            <Logo size={26} />
+            <p className="mt-4 max-w-[40ch] text-[14px] leading-relaxed text-ink-soft">
+              Places, food and culture in India and beyond. Every claim sourced and dated. Affiliate links
+              disclosed, never above the fold.
             </p>
           </div>
 
-          <FooterCol title="Discover">
+          <FooterCol title="Explore">
+            <FooterLink href={routes.world()}>World map</FooterLink>
             <FooterLink href={routes.india()}>India</FooterLink>
-            <FooterLink href={routes.world()}>World</FooterLink>
             <FooterLink href={routes.themes()}>Themes</FooterLink>
             <FooterLink href="/search">Search</FooterLink>
+          </FooterCol>
+
+          <FooterCol title="Tools">
             <FooterLink href="/ask">Ask FactTrail</FooterLink>
             <FooterLink href="/plan">Plan a trip</FooterLink>
             <FooterLink href="/compare">Compare</FooterLink>
+            <FooterLink href={routes.saved()}>Saved</FooterLink>
           </FooterCol>
 
           <FooterCol title="Trust">
-            <FooterLink href={routes.about()}>How we verify</FooterLink>
+            <FooterLink href={routes.about()}>How we check facts</FooterLink>
             <FooterLink href={routes.attributions()}>Attributions</FooterLink>
           </FooterCol>
           {/* Privacy / Terms / Contact / Disclosure linked to pages that did not
@@ -44,8 +43,8 @@ export function Footer() {
         {/* Not decorative and not optional: OSM's ODbL and Wikivoyage's
             CC-BY-SA both require attribution wherever their data appears, and
             it appears on most pages. */}
-        <div className="mt-10 border-t border-line pt-6">
-          <p className="wg-mono text-muted">
+        <div className="mt-12 border-t border-line pt-6">
+          <p className="max-w-[110ch] text-[12px] leading-relaxed text-muted">
             Geodata © OpenStreetMap contributors, ODbL. Place names, populations and time zones from
             GeoNames, CC BY 4.0. Some text from Wikivoyage under CC-BY-SA 3.0.
             Photography licensed per asset — see{' '}
@@ -54,7 +53,7 @@ export function Footer() {
             </Link>
             .
           </p>
-          <p className="wg-mono mt-2 text-muted">© {year} FactTrail</p>
+          <p className="mt-2 text-[12px] text-muted">© {year} FactTrail</p>
         </div>
       </div>
     </footer>
@@ -65,7 +64,7 @@ function FooterCol({ title, children }: { title: string; children: React.ReactNo
   return (
     <div>
       <h2 className="wg-eyebrow font-sans text-muted">{title}</h2>
-      <ul className="mt-3 flex flex-col gap-2">{children}</ul>
+      <ul className="mt-2 flex flex-col">{children}</ul>
     </div>
   );
 }
@@ -73,7 +72,8 @@ function FooterCol({ title, children }: { title: string; children: React.ReactNo
 function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <li>
-      <Link href={href} className="text-[14px] text-ink-soft transition-colors hover:text-ink">
+      {/* 44px rows: full touch targets. */}
+      <Link href={href} className="flex min-h-11 items-center text-[15px] text-ink-soft transition-colors hover:text-ink">
         {children}
       </Link>
     </li>

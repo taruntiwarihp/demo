@@ -3,7 +3,15 @@ import { routes } from '@/lib/routes';
 import { numberFmt } from '@/lib/format';
 import { CompactSearch } from '@/components/search/CompactSearch';
 import { MobileNav } from '@/components/MobileNav';
+import { Logo } from '@/components/Logo';
+import { HeartIcon, SearchIcon } from '@/components/icons';
 
+/**
+ * Site header (roadmap §10). Desktop: logo · Explore · India · Themes · Ask,
+ * then search and Saved on the right. Phones get logo, a search button and the
+ * menu; the bottom bar carries the four main items. Cars stays out of the nav
+ * until it has public content (§10: nothing without content behind it).
+ */
 export function Header({
   showSearch = true,
   verifiedCount,
@@ -20,40 +28,50 @@ export function Header({
         Skip to content
       </a>
 
-      <div className="border-b border-line bg-canvas/[0.86] backdrop-blur-[12px]">
-        <div className="wg-shell flex h-[60px] items-center gap-4 md:h-[68px] md:gap-6">
-          <Link href={routes.home()} className="flex items-center gap-2.5" aria-label="FactTrail home">
-            <span
-              aria-hidden
-              className="block size-[26px] rounded-lg"
-              style={{ background: 'linear-gradient(140deg,#FF8A1F,#FF5A36 55%,#0FB5A0)' }}
-            />
-            <span className="font-display text-[21px] font-bold tracking-[-0.02em]">FactTrail</span>
+      <div className="border-b border-line bg-canvas/[0.92] backdrop-blur-[10px]">
+        <div className="wg-shell flex h-[60px] items-center gap-2 md:h-[68px] md:gap-8">
+          <Link href={routes.home()} className="flex min-h-11 items-center" aria-label="FactTrail home">
+            <Logo size={28} />
           </Link>
 
-          <nav aria-label="Categories" className="hidden items-center gap-1 md:flex">
-            <HeaderLink href={routes.themes()}>Themes</HeaderLink>
+          <nav aria-label="Main" className="hidden items-center gap-0.5 md:flex">
+            <HeaderLink href={routes.world()}>Explore</HeaderLink>
             <HeaderLink href={routes.india()}>India</HeaderLink>
-            <HeaderLink href={routes.world()}>World</HeaderLink>
-            <HeaderLink href={routes.saved()}>Saved</HeaderLink>
+            <HeaderLink href={routes.themes()}>Themes</HeaderLink>
+            <HeaderLink href="/ask">Ask</HeaderLink>
           </nav>
 
           <div className="flex-1" />
 
           {showSearch && (
-            <div className="hidden lg:block">
-              <CompactSearch />
-            </div>
+            <>
+              <div className="hidden xl:block">
+                <CompactSearch />
+              </div>
+              <Link
+                href="/search"
+                className="grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-sunk xl:hidden"
+              >
+                <SearchIcon />
+                <span className="sr-only">Search</span>
+              </Link>
+            </>
           )}
 
           {typeof verifiedCount === 'number' && verifiedCount > 0 && (
-            <p className="hidden items-center gap-1.5 text-[13px] font-semibold text-verified xl:flex">
-              <span aria-hidden className="text-[10px]">
-                ●
-              </span>
-              {numberFmt.format(verifiedCount)} facts verified
+            <p className="hidden items-center gap-1.5 text-[13px] font-semibold text-verified 2xl:flex">
+              <span aria-hidden className="size-1.5 rounded-full bg-verified" />
+              {numberFmt.format(verifiedCount)} facts checked
             </p>
           )}
+
+          <Link
+            href={routes.saved()}
+            className="hidden h-11 items-center gap-2 rounded-full px-3 text-[15px] font-medium text-ink transition-colors hover:bg-sunk md:flex"
+          >
+            <HeartIcon size={18} />
+            Saved
+          </Link>
 
           <MobileNav showSearch={showSearch} />
         </div>
@@ -69,7 +87,7 @@ function HeaderLink({ href, children }: { href: string; children: React.ReactNod
   return (
     <Link
       href={href}
-      className="rounded-full px-3 py-2 text-[15px] font-medium transition-colors hover:bg-accent-50 hover:text-accent-700"
+      className="flex h-11 items-center rounded-full px-3.5 text-[15px] font-medium text-ink transition-colors hover:bg-sunk hover:text-accent-700"
     >
       {children}
     </Link>

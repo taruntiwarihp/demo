@@ -4,11 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { routes } from '@/lib/routes';
+import { LogoMark } from '@/components/Logo';
+import { CloseIcon, MenuIcon, SearchIcon } from '@/components/icons';
 
 /**
  * Mobile is the majority of traffic, so the small-screen nav is a real sheet
  * rather than a squeezed desktop bar. It is the only client component in the
- * chrome — the header itself stays server-rendered.
+ * header — the header itself stays server-rendered. The bottom bar holds the
+ * four main items; this sheet holds everything else.
  */
 export function MobileNav({ showSearch }: { showSearch: boolean }) {
   const [open, setOpen] = useState(false);
@@ -41,53 +44,54 @@ export function MobileNav({ showSearch }: { showSearch: boolean }) {
   }, [open]);
 
   return (
-    <div className="lg:hidden">
+    <div className="md:hidden">
       <button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="wg-mobile-sheet"
-        className="grid size-11 place-items-center rounded-full border border-line bg-surface"
+        className="grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-sunk"
       >
         <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
-        <span aria-hidden className="relative block h-3 w-4">
-          <span
-            className="absolute left-0 block h-0.5 w-4 rounded bg-ink transition-transform duration-200"
-            style={{ top: open ? 5 : 0, transform: open ? 'rotate(45deg)' : 'none' }}
-          />
-          <span
-            className="absolute left-0 top-[5px] block h-0.5 w-4 rounded bg-ink transition-opacity duration-200"
-            style={{ opacity: open ? 0 : 1 }}
-          />
-          <span
-            className="absolute left-0 block h-0.5 w-4 rounded bg-ink transition-transform duration-200"
-            style={{ top: open ? 5 : 10, transform: open ? 'rotate(-45deg)' : 'none' }}
-          />
-        </span>
+        {open ? <CloseIcon size={22} /> : <MenuIcon size={22} />}
       </button>
 
       {open && (
         <div
           id="wg-mobile-sheet"
           ref={panelRef}
-          className="wg-anim-up fixed inset-x-0 top-[64px] z-40 border-b border-line bg-canvas shadow-lift"
+          // The header bar uses backdrop-filter, which makes it the containing
+          // block for this fixed sheet: size it from the viewport, not bottom-0.
+          className="wg-anim-up fixed inset-x-0 top-[62px] z-40 h-[calc(100dvh-62px)] overflow-y-auto bg-canvas"
         >
-          <nav className="wg-shell flex flex-col gap-1 py-4" aria-label="Menu">
+          <nav className="wg-shell flex flex-col pb-24 pt-4" aria-label="Menu">
             {showSearch && (
               <Link
                 href="/search"
-                className="mb-2 flex h-12 items-center gap-3 rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink-soft"
+                className="mb-3 flex h-12 items-center gap-3 rounded-[var(--radius-inner)] border border-line-strong bg-surface px-4 text-[15px] text-ink-soft"
               >
-                <span aria-hidden>⌕</span> Search places and food
+                <SearchIcon size={18} /> Search places and food
               </Link>
             )}
+            <SheetLink href={routes.world()}>Explore the world</SheetLink>
             <SheetLink href={routes.india()}>India</SheetLink>
-            <SheetLink href={routes.world()}>World</SheetLink>
             <SheetLink href={routes.themes()}>Themes</SheetLink>
+            <SheetLink href="/ask">Ask FactTrail</SheetLink>
+            <SheetLink href="/plan">Plan a trip</SheetLink>
+            <SheetLink href="/compare">Compare</SheetLink>
             <SheetLink href={routes.saved()}>Saved</SheetLink>
-            <SheetLink href={routes.about()}>How we verify</SheetLink>
-            <SheetLink href={routes.attributions()}>Attributions</SheetLink>
+            <div className="my-3 border-t border-line" />
+            <SheetLink href={routes.about()} small>
+              How we check facts
+            </SheetLink>
+            <SheetLink href={routes.attributions()} small>
+              Attributions
+            </SheetLink>
+            <p className="mt-6 flex items-center gap-2.5 text-[13px] text-ink-soft">
+              <LogoMark size={20} />
+              Every fact has a source and a date.
+            </p>
           </nav>
         </div>
       )}
@@ -95,11 +99,13 @@ export function MobileNav({ showSearch }: { showSearch: boolean }) {
   );
 }
 
-function SheetLink({ href, children }: { href: string; children: React.ReactNode }) {
+function SheetLink({ href, children, small = false }: { href: string; children: React.ReactNode; small?: boolean }) {
   return (
     <Link
       href={href}
-      className="flex h-12 items-center rounded-xl px-3 text-[17px] font-medium transition-colors hover:bg-accent-50"
+      className={`flex min-h-12 items-center rounded-[var(--radius-inner)] px-3 transition-colors hover:bg-sunk ${
+        small ? 'text-[15px] text-ink-soft' : 'font-display text-[20px] font-semibold tracking-[-0.01em]'
+      }`}
     >
       {children}
     </Link>

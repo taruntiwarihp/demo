@@ -55,10 +55,12 @@ export const metadata: Metadata = {
     // actually exist in public/ — referencing an icon that does not is a 404
     // on every single page request, including every crawl.
     icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' },
-      { url: '/favicon.png', type: 'image/png', sizes: '32x32' },
+      // New filenames (-v2) because Cloudflare keeps a fixed filename for
+      // 24 h. Regenerate with `node scripts/gen-icons.mjs`.
+      { url: '/favicon-v2.svg', type: 'image/svg+xml' },
+      { url: '/favicon-v2.png', type: 'image/png', sizes: '32x32' },
     ],
-    apple: '/apple-icon.png',
+    apple: '/apple-icon-v2.png',
   },
 };
 
