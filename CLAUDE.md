@@ -261,6 +261,34 @@ country (default India): a region or city slug is unique only inside its
 country. Country pages stay noindex until `lib/country-publish.ts` passes.
 Details: `docs/PIPELINE.md`, wave 1 section.
 
+## Phase 5: Ask, Compare, Plan, MCP, llms.txt (2026-12-18)
+
+**No model call at request time.** Every Phase 5 feature is plain code over
+the published corpus: `getPublishedCorpus()` in `lib/queries.ts` (published
+cities and entities, live facts, their sources; 5 min in memory). The modules
+are pure and unit-tested against `tests/unit/fixtures/corpus-2026-12-18.json`
+(refresh: `npx tsx --conditions=react-server scripts/dump-corpus.ts <file>`).
+
+- **Ask** (`/ask`, `/api/ask`, the "Ask about …" panel on city and entity
+  pages): `lib/ask/intent.ts` reads the question with the search gazetteer
+  (`lib/search-match.ts`) and keyword maps; `lib/ask/answer.ts` writes it from
+  templates. A fact enters an answer only through `factLine()`, which attaches
+  its footnote; `checkGrounded()` replaces any answer that fails with the
+  coverage message. Logged to `ask_log` (no personal data; smoke cookie skips).
+  Rate limit 20/min per IP (`lib/rate-limit.ts`, in memory).
+- **Compare** (`/compare/{a}-vs-{b}`, `lib/compare.ts`): one URL per pair
+  (alphabetical; the reverse 308s). Indexed and in the sitemap only with 10+
+  rows of facts on both sides; otherwise noindex. Never names a winner.
+- **Plan** (`/plan`, `lib/planner.ts`): haversine grouping, closed days from
+  the hours facts, "~X km from the previous stop", never travel times. All
+  state in the URL (`d, days, i, pace, start, o`); Save is localStorage.
+- **MCP** (`/mcp`, `lib/mcp.ts`): minimal JSON-RPC over streamable HTTP, no
+  SDK, no session, read-only, 60/min per IP. Tools: find_place, place_facts,
+  best_time_to_visit, compare, nearby. Every result carries the URL to cite.
+- **`/llms.txt`** (`lib/llms.ts`): coverage, key URLs, how to cite, MCP.
+- Region best seasons (`states.best_season`) have no source row: answers cite
+  them as an editor note on the region page, never as a sourced fact.
+
 ## State of play
 
 Local is complete and verified: 84 pre-rendered pages, 8 cities, 32 entries,

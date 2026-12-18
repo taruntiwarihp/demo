@@ -1,0 +1,2966 @@
+{
+ "cities": [
+  {
+   "id": 1,
+   "slug": "jaipur",
+   "name": "Jaipur",
+   "aliases": [
+    "pink city",
+    "jaipur city",
+    "jeypore"
+   ],
+   "neighbourhoods": [
+    "Amer",
+    "Hawa Mahal area",
+    "C-Scheme",
+    "Johari Bazaar",
+    "Bapu Bazaar",
+    "Nahargarh"
+   ],
+   "regionSlug": "rajasthan",
+   "regionName": "Rajasthan",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 26.9124,
+   "lon": 75.7873,
+   "bestMonths": [],
+   "bestSeason": "October to March",
+   "blurb": "Rajasthan’s capital: a walled pink city of bazaars and observatories, ringed by three hill forts.",
+   "path": "/india/rajasthan/jaipur",
+   "regionPath": "/india/rajasthan"
+  },
+  {
+   "id": 4,
+   "slug": "delhi",
+   "name": "Delhi",
+   "aliases": [
+    "new delhi",
+    "dilli",
+    "ncr"
+   ],
+   "neighbourhoods": [
+    "Old Delhi",
+    "Hauz Khas",
+    "Nizamuddin",
+    "Majnu ka Tilla",
+    "Chandni Chowk"
+   ],
+   "regionSlug": "delhi",
+   "regionName": "Delhi",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 28.6139,
+   "lon": 77.209,
+   "bestMonths": [],
+   "bestSeason": "October to March",
+   "blurb": "Eight cities stacked on one floodplain — Mughal monuments, Purani Dilli food lanes, and everything after.",
+   "path": "/india/delhi/delhi",
+   "regionPath": "/india/delhi"
+  },
+  {
+   "id": 5,
+   "slug": "mumbai",
+   "name": "Mumbai",
+   "aliases": [
+    "bombay",
+    "bom"
+   ],
+   "neighbourhoods": [
+    "Bandra",
+    "Colaba",
+    "Dadar",
+    "Matunga",
+    "Fort"
+   ],
+   "regionSlug": "maharashtra",
+   "regionName": "Maharashtra",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 19.076,
+   "lon": 72.8777,
+   "bestMonths": [],
+   "bestSeason": "November to February",
+   "blurb": "Island city, seven-day appetite — art-deco seafronts, Koli fishing villages, and Bandra’s late-night carts.",
+   "path": "/india/maharashtra/mumbai",
+   "regionPath": "/india/maharashtra"
+  },
+  {
+   "id": 2,
+   "slug": "udaipur",
+   "name": "Udaipur",
+   "aliases": [
+    "city of lakes",
+    "mewar"
+   ],
+   "neighbourhoods": [
+    "Gangaur Ghat",
+    "Hanuman Ghat",
+    "Fateh Sagar",
+    "Clock Tower"
+   ],
+   "regionSlug": "rajasthan",
+   "regionName": "Rajasthan",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 24.5854,
+   "lon": 73.7125,
+   "bestMonths": [],
+   "bestSeason": "October to March",
+   "blurb": "Lake city of Mewar — palaces on water, ghats at dawn, and rooftop cafés in every direction.",
+   "path": "/india/rajasthan/udaipur",
+   "regionPath": "/india/rajasthan"
+  },
+  {
+   "id": 3,
+   "slug": "jodhpur",
+   "name": "Jodhpur",
+   "aliases": [
+    "blue city",
+    "sun city",
+    "marwar"
+   ],
+   "neighbourhoods": [
+    "Navchowkiya",
+    "Clock Tower",
+    "Sardarpura"
+   ],
+   "regionSlug": "rajasthan",
+   "regionName": "Rajasthan",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 26.2389,
+   "lon": 73.0243,
+   "bestMonths": [],
+   "bestSeason": "October to March",
+   "blurb": "The blue city under Mehrangarh — indigo lanes, mirchi vada, and the best fort in India by most reckonings.",
+   "path": "/india/rajasthan/jodhpur",
+   "regionPath": "/india/rajasthan"
+  },
+  {
+   "id": 6,
+   "slug": "varanasi",
+   "name": "Varanasi",
+   "aliases": [
+    "banaras",
+    "benares",
+    "kashi"
+   ],
+   "neighbourhoods": [
+    "Dashashwamedh",
+    "Assi Ghat",
+    "Vishwanath Gali"
+   ],
+   "regionSlug": "uttar-pradesh",
+   "regionName": "Uttar Pradesh",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 25.3176,
+   "lon": 82.9739,
+   "bestMonths": [],
+   "bestSeason": "October to March",
+   "blurb": "The ghats, the galis, and a food culture built on kachori-sabzi at dawn and malaiyo in winter.",
+   "path": "/india/uttar-pradesh/varanasi",
+   "regionPath": "/india/uttar-pradesh"
+  },
+  {
+   "id": 8,
+   "slug": "bengaluru",
+   "name": "Bengaluru",
+   "aliases": [
+    "bangalore",
+    "blr"
+   ],
+   "neighbourhoods": [
+    "Basavanagudi",
+    "Malleswaram",
+    "Indiranagar",
+    "Jayanagar"
+   ],
+   "regionSlug": "karnataka",
+   "regionName": "Karnataka",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 12.9716,
+   "lon": 77.5946,
+   "bestMonths": [],
+   "bestSeason": "October to February",
+   "blurb": "Darshinis at 7am, lakes and parks by mid-morning, and the country’s densest filter-coffee map.",
+   "path": "/india/karnataka/bengaluru",
+   "regionPath": "/india/karnataka"
+  },
+  {
+   "id": 7,
+   "slug": "panaji",
+   "name": "Panaji",
+   "aliases": [
+    "panjim",
+    "goa"
+   ],
+   "neighbourhoods": [
+    "Fontainhas",
+    "Miramar",
+    "Ribandar",
+    "Altinho"
+   ],
+   "regionSlug": "goa",
+   "regionName": "Goa",
+   "countrySlug": "india",
+   "countryName": "India",
+   "lat": 15.4909,
+   "lon": 73.8278,
+   "bestMonths": [],
+   "bestSeason": "November to February",
+   "blurb": "Latin Quarter lanes, river ferries, and the Goan kitchen — which is not the beach-shack menu.",
+   "path": "/india/goa/panaji",
+   "regionPath": "/india/goa"
+  }
+ ],
+ "regions": [
+  {
+   "slug": "rajasthan",
+   "name": "Rajasthan",
+   "bestSeason": "October to March",
+   "countrySlug": "india",
+   "path": "/india/rajasthan"
+  },
+  {
+   "slug": "delhi",
+   "name": "Delhi",
+   "bestSeason": "October to March",
+   "countrySlug": "india",
+   "path": "/india/delhi"
+  },
+  {
+   "slug": "maharashtra",
+   "name": "Maharashtra",
+   "bestSeason": "November to February",
+   "countrySlug": "india",
+   "path": "/india/maharashtra"
+  },
+  {
+   "slug": "uttar-pradesh",
+   "name": "Uttar Pradesh",
+   "bestSeason": "October to March",
+   "countrySlug": "india",
+   "path": "/india/uttar-pradesh"
+  },
+  {
+   "slug": "goa",
+   "name": "Goa",
+   "bestSeason": "November to February",
+   "countrySlug": "india",
+   "path": "/india/goa"
+  },
+  {
+   "slug": "karnataka",
+   "name": "Karnataka",
+   "bestSeason": "October to February",
+   "countrySlug": "india",
+   "path": "/india/karnataka"
+  }
+ ],
+ "entities": [
+  {
+   "id": 1,
+   "name": "Amer Fort",
+   "slug": "amer-fort",
+   "aliases": [
+    "amber fort",
+    "amer palace"
+   ],
+   "category": "places",
+   "typeKey": "fort",
+   "typeLabel": "Fort",
+   "blurb": "Hillside palace complex above Maota Lake — mirror hall, four courtyards, and a two-hour minimum.",
+   "lat": 26.9855,
+   "lon": 75.8513,
+   "popularity": 100,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-09T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/places/amer-fort",
+   "sourceIds": [
+    2,
+    4,
+    1,
+    3,
+    5
+   ],
+   "facts": [
+    {
+     "id": 2,
+     "entityId": 1,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "8:00–17:30",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-03-08T09:00:00.000Z",
+     "sourceIds": [
+      2,
+      4,
+      1,
+      3,
+      5
+     ]
+    },
+    {
+     "id": 3,
+     "entityId": 1,
+     "type": "duration",
+     "key": "duration",
+     "value": "150 min",
+     "numericValue": 150,
+     "verifiedAt": "2026-08-12T09:00:00.000Z",
+     "expiresAt": "2028-08-11T09:00:00.000Z",
+     "sourceIds": [
+      2,
+      4,
+      1,
+      3,
+      5
+     ]
+    },
+    {
+     "id": 4,
+     "entityId": 1,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Coaches after 10:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-09-09T09:00:00.000Z",
+     "sourceIds": [
+      2,
+      4,
+      1,
+      3,
+      5
+     ]
+    },
+    {
+     "id": 5,
+     "entityId": 1,
+     "type": "transit",
+     "key": "transit",
+     "value": "Amer Road bus, 8 km",
+     "numericValue": null,
+     "verifiedAt": "2026-07-23T09:00:00.000Z",
+     "expiresAt": "2028-07-22T09:00:00.000Z",
+     "sourceIds": [
+      2,
+      4,
+      1,
+      3,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Hawa Mahal",
+   "slug": "hawa-mahal",
+   "aliases": [
+    "palace of winds"
+   ],
+   "category": "places",
+   "typeKey": "monument",
+   "typeLabel": "Monument",
+   "blurb": "The 953-window screen on Badi Chaupar — photographed from outside, best understood from within.",
+   "lat": 26.9239,
+   "lon": 75.8267,
+   "popularity": 95,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-07T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/places/hawa-mahal",
+   "sourceIds": [
+    4,
+    6,
+    7,
+    5
+   ],
+   "facts": [
+    {
+     "id": 7,
+     "entityId": 2,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "9:00–16:30",
+     "numericValue": null,
+     "verifiedAt": "2026-09-07T09:00:00.000Z",
+     "expiresAt": "2027-03-06T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      6,
+      7,
+      5
+     ]
+    },
+    {
+     "id": 8,
+     "entityId": 2,
+     "type": "duration",
+     "key": "duration",
+     "value": "45 min",
+     "numericValue": 45,
+     "verifiedAt": "2026-08-02T09:00:00.000Z",
+     "expiresAt": "2028-08-01T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      6,
+      7,
+      5
+     ]
+    },
+    {
+     "id": 9,
+     "entityId": 2,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Photo crowd 7:00–9:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-07T09:00:00.000Z",
+     "expiresAt": "2027-09-07T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      6,
+      7,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "name": "Mehrangarh Fort",
+   "slug": "mehrangarh-fort",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "fort",
+   "typeLabel": "Fort",
+   "blurb": "A hundred and twenty metres of cliff with a fort on top, and the best-run museum in Rajasthan.",
+   "lat": 26.2978,
+   "lon": 73.0183,
+   "popularity": 94,
+   "cityId": 3,
+   "lastVerifiedAt": "2026-08-31T09:00:00.000Z",
+   "path": "/india/rajasthan/jodhpur/places/mehrangarh-fort",
+   "sourceIds": [
+    31,
+    30,
+    32,
+    5
+   ],
+   "facts": [
+    {
+     "id": 63,
+     "entityId": 16,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "9:00–17:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-31T09:00:00.000Z",
+     "expiresAt": "2027-02-27T09:00:00.000Z",
+     "sourceIds": [
+      31,
+      30,
+      32,
+      5
+     ]
+    },
+    {
+     "id": 64,
+     "entityId": 16,
+     "type": "duration",
+     "key": "duration",
+     "value": "180 min",
+     "numericValue": 180,
+     "verifiedAt": "2026-08-07T09:00:00.000Z",
+     "expiresAt": "2028-08-06T09:00:00.000Z",
+     "sourceIds": [
+      31,
+      30,
+      32,
+      5
+     ]
+    },
+    {
+     "id": 65,
+     "entityId": 16,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Quietest before 10:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-31T09:00:00.000Z",
+     "expiresAt": "2027-08-31T09:00:00.000Z",
+     "sourceIds": [
+      31,
+      30,
+      32,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "name": "Humayun’s Tomb",
+   "slug": "humayuns-tomb",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "monument",
+   "typeLabel": "Monument",
+   "blurb": "The first great Mughal garden tomb, and the rehearsal for the Taj.",
+   "lat": 28.5933,
+   "lon": 77.2507,
+   "popularity": 92,
+   "cityId": 4,
+   "lastVerifiedAt": "2026-09-04T09:00:00.000Z",
+   "path": "/india/delhi/delhi/places/humayuns-tomb",
+   "sourceIds": [
+    35,
+    2,
+    34,
+    36,
+    5
+   ],
+   "facts": [
+    {
+     "id": 71,
+     "entityId": 18,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "Sunrise–sunset",
+     "numericValue": null,
+     "verifiedAt": "2026-09-04T09:00:00.000Z",
+     "expiresAt": "2027-03-03T09:00:00.000Z",
+     "sourceIds": [
+      35,
+      2,
+      34,
+      36,
+      5
+     ]
+    },
+    {
+     "id": 72,
+     "entityId": 18,
+     "type": "duration",
+     "key": "duration",
+     "value": "90 min",
+     "numericValue": 90,
+     "verifiedAt": "2026-08-12T09:00:00.000Z",
+     "expiresAt": "2028-08-11T09:00:00.000Z",
+     "sourceIds": [
+      35,
+      2,
+      34,
+      36,
+      5
+     ]
+    },
+    {
+     "id": 73,
+     "entityId": 18,
+     "type": "transit",
+     "key": "transit",
+     "value": "JLN Stadium metro, 2 km",
+     "numericValue": null,
+     "verifiedAt": "2026-07-13T09:00:00.000Z",
+     "expiresAt": "2028-07-12T09:00:00.000Z",
+     "sourceIds": [
+      35,
+      2,
+      34,
+      36,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Laxmi Misthan Bhandar",
+   "slug": "laxmi-misthan-bhandar",
+   "aliases": [
+    "lmb"
+   ],
+   "category": "food",
+   "typeKey": "restaurant",
+   "typeLabel": "Restaurant",
+   "blurb": "Johari Bazaar institution since 1954 — pure-veg thali upstairs, kachori and ghewar at the sweet counter downstairs.",
+   "lat": 26.9202,
+   "lon": 75.8271,
+   "popularity": 92,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-09T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/food/laxmi-misthan-bhandar",
+   "sourceIds": [
+    4,
+    15,
+    16,
+    5
+   ],
+   "facts": [
+    {
+     "id": 22,
+     "entityId": 6,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "8:00–23:00 daily",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-03-08T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      15,
+      16,
+      5
+     ]
+    },
+    {
+     "id": 23,
+     "entityId": 6,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Pure veg",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-09-09T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      15,
+      16,
+      5
+     ]
+    },
+    {
+     "id": 24,
+     "entityId": 6,
+     "type": "signature",
+     "key": "signature",
+     "value": "Pyaaz kachori",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-09-09T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      15,
+      16,
+      5
+     ]
+    },
+    {
+     "id": 25,
+     "entityId": 6,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Queues 19:00–21:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-09-09T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      15,
+      16,
+      5
+     ]
+    },
+    {
+     "id": 26,
+     "entityId": 6,
+     "type": "transit",
+     "key": "transit",
+     "value": "Badi Chaupar 600 m",
+     "numericValue": null,
+     "verifiedAt": "2026-06-23T09:00:00.000Z",
+     "expiresAt": "2028-06-22T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      15,
+      16,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "name": "City Palace",
+   "slug": "city-palace-udaipur",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "palace",
+   "typeLabel": "Palace",
+   "blurb": "Four centuries of additions stacked along the lake shore, entered through a museum route.",
+   "lat": 24.576,
+   "lon": 73.6836,
+   "popularity": 90,
+   "cityId": 2,
+   "lastVerifiedAt": "2026-08-30T09:00:00.000Z",
+   "path": "/india/rajasthan/udaipur/places/city-palace-udaipur",
+   "sourceIds": [
+    4,
+    25,
+    26,
+    5
+   ],
+   "facts": [
+    {
+     "id": 52,
+     "entityId": 13,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "9:30–17:30",
+     "numericValue": null,
+     "verifiedAt": "2026-08-30T09:00:00.000Z",
+     "expiresAt": "2027-02-26T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      25,
+      26,
+      5
+     ]
+    },
+    {
+     "id": 53,
+     "entityId": 13,
+     "type": "duration",
+     "key": "duration",
+     "value": "120 min",
+     "numericValue": 120,
+     "verifiedAt": "2026-08-02T09:00:00.000Z",
+     "expiresAt": "2028-08-01T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      25,
+      26,
+      5
+     ]
+    },
+    {
+     "id": 54,
+     "entityId": 13,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Groups from 11:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-30T09:00:00.000Z",
+     "expiresAt": "2027-08-30T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      25,
+      26,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "name": "Gateway of India",
+   "slug": "gateway-of-india",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "monument",
+   "typeLabel": "Monument",
+   "blurb": "The 1924 arch on the Apollo Bunder waterfront, and the city’s default meeting point.",
+   "lat": 18.922,
+   "lon": 72.8347,
+   "popularity": 90,
+   "cityId": 5,
+   "lastVerifiedAt": "2026-09-02T09:00:00.000Z",
+   "path": "/india/maharashtra/mumbai/places/gateway-of-india",
+   "sourceIds": [
+    47,
+    45,
+    46,
+    5
+   ],
+   "facts": [
+    {
+     "id": 91,
+     "entityId": 23,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "Open air, all day",
+     "numericValue": null,
+     "verifiedAt": "2026-09-02T09:00:00.000Z",
+     "expiresAt": "2027-03-01T09:00:00.000Z",
+     "sourceIds": [
+      47,
+      45,
+      46,
+      5
+     ]
+    },
+    {
+     "id": 92,
+     "entityId": 23,
+     "type": "duration",
+     "key": "duration",
+     "value": "20 min",
+     "numericValue": 20,
+     "verifiedAt": "2026-07-23T09:00:00.000Z",
+     "expiresAt": "2028-07-22T09:00:00.000Z",
+     "sourceIds": [
+      47,
+      45,
+      46,
+      5
+     ]
+    },
+    {
+     "id": 93,
+     "entityId": 23,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Packed after 10:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-02T09:00:00.000Z",
+     "expiresAt": "2027-09-02T09:00:00.000Z",
+     "sourceIds": [
+      47,
+      45,
+      46,
+      5
+     ]
+    },
+    {
+     "id": 94,
+     "entityId": 23,
+     "type": "transit",
+     "key": "transit",
+     "value": "CSMT station, 2.5 km",
+     "numericValue": null,
+     "verifiedAt": "2026-07-08T09:00:00.000Z",
+     "expiresAt": "2028-07-07T09:00:00.000Z",
+     "sourceIds": [
+      47,
+      45,
+      46,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "name": "Qutb Minar",
+   "slug": "qutb-minar",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "monument",
+   "typeLabel": "Monument",
+   "blurb": "Seventy-three metres of fluted sandstone begun in 1199, in a complex full of older fragments.",
+   "lat": 28.5245,
+   "lon": 77.1855,
+   "popularity": 89,
+   "cityId": 4,
+   "lastVerifiedAt": "2026-09-04T09:00:00.000Z",
+   "path": "/india/delhi/delhi/places/qutb-minar",
+   "sourceIds": [
+    38,
+    37,
+    39,
+    5
+   ],
+   "facts": [
+    {
+     "id": 75,
+     "entityId": 19,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "Sunrise–sunset",
+     "numericValue": null,
+     "verifiedAt": "2026-09-04T09:00:00.000Z",
+     "expiresAt": "2027-03-03T09:00:00.000Z",
+     "sourceIds": [
+      38,
+      37,
+      39,
+      5
+     ]
+    },
+    {
+     "id": 76,
+     "entityId": 19,
+     "type": "duration",
+     "key": "duration",
+     "value": "60 min",
+     "numericValue": 60,
+     "verifiedAt": "2026-08-12T09:00:00.000Z",
+     "expiresAt": "2028-08-11T09:00:00.000Z",
+     "sourceIds": [
+      38,
+      37,
+      39,
+      5
+     ]
+    },
+    {
+     "id": 77,
+     "entityId": 19,
+     "type": "transit",
+     "key": "transit",
+     "value": "Qutab Minar metro, 1.5 km",
+     "numericValue": null,
+     "verifiedAt": "2026-07-13T09:00:00.000Z",
+     "expiresAt": "2028-07-12T09:00:00.000Z",
+     "sourceIds": [
+      38,
+      37,
+      39,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "name": "Dashashwamedh Ghat",
+   "slug": "dashashwamedh-ghat",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "ghat",
+   "typeLabel": "Ghat",
+   "blurb": "The main ghat, and the stage for the evening Ganga aarti.",
+   "lat": 25.3073,
+   "lon": 83.0104,
+   "popularity": 88,
+   "cityId": 6,
+   "lastVerifiedAt": "2026-08-26T09:00:00.000Z",
+   "path": "/india/uttar-pradesh/varanasi/places/dashashwamedh-ghat",
+   "sourceIds": [
+    54,
+    53,
+    55,
+    5
+   ],
+   "facts": [
+    {
+     "id": 106,
+     "entityId": 27,
+     "type": "opening_hours",
+     "key": "aarti",
+     "value": "Aarti from ~18:45",
+     "numericValue": null,
+     "verifiedAt": "2026-08-26T09:00:00.000Z",
+     "expiresAt": "2027-02-22T09:00:00.000Z",
+     "sourceIds": [
+      54,
+      53,
+      55,
+      5
+     ]
+    },
+    {
+     "id": 107,
+     "entityId": 27,
+     "type": "duration",
+     "key": "duration",
+     "value": "45 min",
+     "numericValue": 45,
+     "verifiedAt": "2026-07-23T09:00:00.000Z",
+     "expiresAt": "2028-07-22T09:00:00.000Z",
+     "sourceIds": [
+      54,
+      53,
+      55,
+      5
+     ]
+    },
+    {
+     "id": 108,
+     "entityId": 27,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Dense from 17:45",
+     "numericValue": null,
+     "verifiedAt": "2026-08-26T09:00:00.000Z",
+     "expiresAt": "2027-08-26T09:00:00.000Z",
+     "sourceIds": [
+      54,
+      53,
+      55,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Jantar Mantar",
+   "slug": "jantar-mantar",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "monument",
+   "typeLabel": "Observatory",
+   "blurb": "Eighteenth-century masonry instruments that still tell the time to two seconds.",
+   "lat": 26.9247,
+   "lon": 75.8246,
+   "popularity": 88,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-05T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/places/jantar-mantar",
+   "sourceIds": [
+    9,
+    8,
+    10,
+    5
+   ],
+   "facts": [
+    {
+     "id": 11,
+     "entityId": 3,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "9:00–16:30",
+     "numericValue": null,
+     "verifiedAt": "2026-09-05T09:00:00.000Z",
+     "expiresAt": "2027-03-04T09:00:00.000Z",
+     "sourceIds": [
+      9,
+      8,
+      10,
+      5
+     ]
+    },
+    {
+     "id": 12,
+     "entityId": 3,
+     "type": "duration",
+     "key": "duration",
+     "value": "60 min",
+     "numericValue": 60,
+     "verifiedAt": "2026-08-07T09:00:00.000Z",
+     "expiresAt": "2028-08-06T09:00:00.000Z",
+     "sourceIds": [
+      9,
+      8,
+      10,
+      5
+     ]
+    },
+    {
+     "id": 13,
+     "entityId": 3,
+     "type": "signature",
+     "key": "signature",
+     "value": "Take the guide",
+     "numericValue": null,
+     "verifiedAt": "2026-09-05T09:00:00.000Z",
+     "expiresAt": "2027-09-05T09:00:00.000Z",
+     "sourceIds": [
+      9,
+      8,
+      10,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "name": "Karim’s",
+   "slug": "karims",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "restaurant",
+   "typeLabel": "Restaurant",
+   "blurb": "The Jama Masjid courtyard kitchen, cooking the same short Mughlai menu since 1913.",
+   "lat": 28.6497,
+   "lon": 77.2338,
+   "popularity": 87,
+   "cityId": 4,
+   "lastVerifiedAt": "2026-08-29T09:00:00.000Z",
+   "path": "/india/delhi/delhi/food/karims",
+   "sourceIds": [
+    40,
+    41,
+    5
+   ],
+   "facts": [
+    {
+     "id": 79,
+     "entityId": 20,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "9:00–23:30",
+     "numericValue": null,
+     "verifiedAt": "2026-08-29T09:00:00.000Z",
+     "expiresAt": "2027-02-25T09:00:00.000Z",
+     "sourceIds": [
+      40,
+      41,
+      5
+     ]
+    },
+    {
+     "id": 80,
+     "entityId": 20,
+     "type": "signature",
+     "key": "signature",
+     "value": "Mutton burra",
+     "numericValue": null,
+     "verifiedAt": "2026-08-29T09:00:00.000Z",
+     "expiresAt": "2027-08-29T09:00:00.000Z",
+     "sourceIds": [
+      40,
+      41,
+      5
+     ]
+    },
+    {
+     "id": 81,
+     "entityId": 20,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Heaving after 20:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-29T09:00:00.000Z",
+     "expiresAt": "2027-08-29T09:00:00.000Z",
+     "sourceIds": [
+      40,
+      41,
+      5
+     ]
+    },
+    {
+     "id": 82,
+     "entityId": 20,
+     "type": "transit",
+     "key": "transit",
+     "value": "Jama Masjid metro, 400 m",
+     "numericValue": null,
+     "verifiedAt": "2026-07-03T09:00:00.000Z",
+     "expiresAt": "2028-07-02T09:00:00.000Z",
+     "sourceIds": [
+      40,
+      41,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "name": "Vada pav",
+   "slug": "mumbai-vada-pav",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "dish",
+   "typeLabel": "Dish",
+   "blurb": "A potato fritter in a bun with dry garlic chutney — the city’s default meal, invented outside a mill gate.",
+   "lat": 19.0176,
+   "lon": 72.8562,
+   "popularity": 86,
+   "cityId": 5,
+   "lastVerifiedAt": "2026-08-22T09:00:00.000Z",
+   "path": "/india/maharashtra/mumbai/food/mumbai-vada-pav",
+   "sourceIds": [
+    52,
+    51,
+    5
+   ],
+   "facts": [
+    {
+     "id": 103,
+     "entityId": 26,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Vegetarian",
+     "numericValue": null,
+     "verifiedAt": "2026-08-22T09:00:00.000Z",
+     "expiresAt": "2027-08-22T09:00:00.000Z",
+     "sourceIds": [
+      52,
+      51,
+      5
+     ]
+    },
+    {
+     "id": 104,
+     "entityId": 26,
+     "type": "signature",
+     "key": "signature",
+     "value": "Dry garlic chutney",
+     "numericValue": null,
+     "verifiedAt": "2026-08-22T09:00:00.000Z",
+     "expiresAt": "2027-08-22T09:00:00.000Z",
+     "sourceIds": [
+      52,
+      51,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "Rawat Mishthan Bhandar",
+   "slug": "rawat-mishthan-bhandar",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "street_food",
+   "typeLabel": "Street food",
+   "blurb": "The kachori bench near Sindhi Camp. Counter-only, cash-fast, and busiest at breakfast.",
+   "lat": 26.9243,
+   "lon": 75.7982,
+   "popularity": 85,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-06T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/food/rawat-mishthan-bhandar",
+   "sourceIds": [
+    17,
+    14,
+    5
+   ],
+   "facts": [
+    {
+     "id": 28,
+     "entityId": 7,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "7:00–21:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-06T09:00:00.000Z",
+     "expiresAt": "2027-03-05T09:00:00.000Z",
+     "sourceIds": [
+      17,
+      14,
+      5
+     ]
+    },
+    {
+     "id": 29,
+     "entityId": 7,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Pure veg",
+     "numericValue": null,
+     "verifiedAt": "2026-09-06T09:00:00.000Z",
+     "expiresAt": "2027-09-06T09:00:00.000Z",
+     "sourceIds": [
+      17,
+      14,
+      5
+     ]
+    },
+    {
+     "id": 30,
+     "entityId": 7,
+     "type": "signature",
+     "key": "signature",
+     "value": "Mawa kachori",
+     "numericValue": null,
+     "verifiedAt": "2026-09-06T09:00:00.000Z",
+     "expiresAt": "2027-09-06T09:00:00.000Z",
+     "sourceIds": [
+      17,
+      14,
+      5
+     ]
+    },
+    {
+     "id": 31,
+     "entityId": 7,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Peak 8:00–10:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-06T09:00:00.000Z",
+     "expiresAt": "2027-09-06T09:00:00.000Z",
+     "sourceIds": [
+      17,
+      14,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "name": "Chandni Chowk",
+   "slug": "chandni-chowk",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "market",
+   "typeLabel": "Bazaar",
+   "blurb": "The seventeenth-century main street of Shahjahanabad, now a dense stack of specialised lanes.",
+   "lat": 28.6562,
+   "lon": 77.2301,
+   "popularity": 84,
+   "cityId": 4,
+   "lastVerifiedAt": "2026-09-01T09:00:00.000Z",
+   "path": "/india/delhi/delhi/places/chandni-chowk",
+   "sourceIds": [
+    43,
+    42,
+    5
+   ],
+   "facts": [
+    {
+     "id": 83,
+     "entityId": 21,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "11:00–20:00, most shops closed Sun",
+     "numericValue": null,
+     "verifiedAt": "2026-09-01T09:00:00.000Z",
+     "expiresAt": "2027-02-28T09:00:00.000Z",
+     "sourceIds": [
+      43,
+      42,
+      5
+     ]
+    },
+    {
+     "id": 84,
+     "entityId": 21,
+     "type": "duration",
+     "key": "duration",
+     "value": "120 min",
+     "numericValue": 120,
+     "verifiedAt": "2026-07-28T09:00:00.000Z",
+     "expiresAt": "2028-07-27T09:00:00.000Z",
+     "sourceIds": [
+      43,
+      42,
+      5
+     ]
+    },
+    {
+     "id": 85,
+     "entityId": 21,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Dense all afternoon",
+     "numericValue": null,
+     "verifiedAt": "2026-09-01T09:00:00.000Z",
+     "expiresAt": "2027-09-01T09:00:00.000Z",
+     "sourceIds": [
+      43,
+      42,
+      5
+     ]
+    },
+    {
+     "id": 86,
+     "entityId": 21,
+     "type": "transit",
+     "key": "transit",
+     "value": "Chandni Chowk metro at the west end",
+     "numericValue": null,
+     "verifiedAt": "2026-07-03T09:00:00.000Z",
+     "expiresAt": "2028-07-02T09:00:00.000Z",
+     "sourceIds": [
+      43,
+      42,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 32,
+   "name": "Vidyarthi Bhavan",
+   "slug": "vidyarthi-bhavan",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "restaurant",
+   "typeLabel": "Darshini",
+   "blurb": "Basavanagudi, since 1943, and the masala dosa the city measures others against.",
+   "lat": 12.9445,
+   "lon": 77.5731,
+   "popularity": 83,
+   "cityId": 8,
+   "lastVerifiedAt": "2026-08-30T09:00:00.000Z",
+   "path": "/india/karnataka/bengaluru/food/vidyarthi-bhavan",
+   "sourceIds": [
+    63,
+    64,
+    5
+   ],
+   "facts": [
+    {
+     "id": 125,
+     "entityId": 32,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "6:30–11:30, 14:00–20:00, closed Mon",
+     "numericValue": null,
+     "verifiedAt": "2026-08-30T09:00:00.000Z",
+     "expiresAt": "2027-02-26T09:00:00.000Z",
+     "sourceIds": [
+      63,
+      64,
+      5
+     ]
+    },
+    {
+     "id": 126,
+     "entityId": 32,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Pure veg",
+     "numericValue": null,
+     "verifiedAt": "2026-08-30T09:00:00.000Z",
+     "expiresAt": "2027-08-30T09:00:00.000Z",
+     "sourceIds": [
+      63,
+      64,
+      5
+     ]
+    },
+    {
+     "id": 127,
+     "entityId": 32,
+     "type": "signature",
+     "key": "signature",
+     "value": "Benne masala dosa",
+     "numericValue": null,
+     "verifiedAt": "2026-08-30T09:00:00.000Z",
+     "expiresAt": "2027-08-30T09:00:00.000Z",
+     "sourceIds": [
+      63,
+      64,
+      5
+     ]
+    },
+    {
+     "id": 128,
+     "entityId": 32,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Queue 8:30–10:30 weekends",
+     "numericValue": null,
+     "verifiedAt": "2026-08-30T09:00:00.000Z",
+     "expiresAt": "2027-08-30T09:00:00.000Z",
+     "sourceIds": [
+      63,
+      64,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Lassiwala",
+   "slug": "lassiwala",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "street_food",
+   "typeLabel": "Street food",
+   "blurb": "One kulhad, one flavour, sold until it runs out — usually early afternoon.",
+   "lat": 26.9166,
+   "lon": 75.8121,
+   "popularity": 82,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-09T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/food/lassiwala",
+   "sourceIds": [
+    22,
+    14,
+    5
+   ],
+   "facts": [
+    {
+     "id": 41,
+     "entityId": 10,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "7:30 until sold out",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-03-08T09:00:00.000Z",
+     "sourceIds": [
+      22,
+      14,
+      5
+     ]
+    },
+    {
+     "id": 42,
+     "entityId": 10,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Pure veg",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-09-09T09:00:00.000Z",
+     "sourceIds": [
+      22,
+      14,
+      5
+     ]
+    },
+    {
+     "id": 43,
+     "entityId": 10,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Sold out by 15:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-09-09T09:00:00.000Z",
+     "sourceIds": [
+      22,
+      14,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "Nahargarh Fort",
+   "slug": "nahargarh-fort",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "fort",
+   "typeLabel": "Fort",
+   "blurb": "The ridge fort with the city laid out beneath it — the sunset spot, and it knows it.",
+   "lat": 26.9374,
+   "lon": 75.8153,
+   "popularity": 80,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-03T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/places/nahargarh-fort",
+   "sourceIds": [
+    4,
+    11,
+    12,
+    5
+   ],
+   "facts": [
+    {
+     "id": 15,
+     "entityId": 4,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "10:00–22:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-03T09:00:00.000Z",
+     "expiresAt": "2027-03-02T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      11,
+      12,
+      5
+     ]
+    },
+    {
+     "id": 16,
+     "entityId": 4,
+     "type": "duration",
+     "key": "duration",
+     "value": "90 min",
+     "numericValue": 90,
+     "verifiedAt": "2026-07-28T09:00:00.000Z",
+     "expiresAt": "2028-07-27T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      11,
+      12,
+      5
+     ]
+    },
+    {
+     "id": 17,
+     "entityId": 4,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Sunset crush 17:30",
+     "numericValue": null,
+     "verifiedAt": "2026-09-03T09:00:00.000Z",
+     "expiresAt": "2027-09-03T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      11,
+      12,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "name": "Bademiya",
+   "slug": "bademiya",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "street_food",
+   "typeLabel": "Street food",
+   "blurb": "The Colaba kebab lane that starts when the restaurants close.",
+   "lat": 18.9217,
+   "lon": 72.8316,
+   "popularity": 79,
+   "cityId": 5,
+   "lastVerifiedAt": "2026-08-28T09:00:00.000Z",
+   "path": "/india/maharashtra/mumbai/food/bademiya",
+   "sourceIds": [
+    50,
+    5
+   ],
+   "facts": [
+    {
+     "id": 99,
+     "entityId": 25,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "19:00–01:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-28T09:00:00.000Z",
+     "expiresAt": "2027-02-24T09:00:00.000Z",
+     "sourceIds": [
+      50,
+      5
+     ]
+    },
+    {
+     "id": 100,
+     "entityId": 25,
+     "type": "signature",
+     "key": "signature",
+     "value": "Seekh kebab roll",
+     "numericValue": null,
+     "verifiedAt": "2026-08-28T09:00:00.000Z",
+     "expiresAt": "2027-08-28T09:00:00.000Z",
+     "sourceIds": [
+      50,
+      5
+     ]
+    },
+    {
+     "id": 101,
+     "entityId": 25,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Busiest after 22:30",
+     "numericValue": null,
+     "verifiedAt": "2026-08-28T09:00:00.000Z",
+     "expiresAt": "2027-08-28T09:00:00.000Z",
+     "sourceIds": [
+      50,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 31,
+   "name": "Lalbagh Botanical Garden",
+   "slug": "lalbagh",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "park",
+   "typeLabel": "Garden",
+   "blurb": "Two hundred and forty acres begun by Hyder Ali, with a glasshouse and a rock older than the subcontinent’s hills.",
+   "lat": 12.9507,
+   "lon": 77.5848,
+   "popularity": 77,
+   "cityId": 8,
+   "lastVerifiedAt": "2026-08-25T09:00:00.000Z",
+   "path": "/india/karnataka/bengaluru/places/lalbagh",
+   "sourceIds": [
+    61,
+    60,
+    62,
+    5
+   ],
+   "facts": [
+    {
+     "id": 121,
+     "entityId": 31,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "6:00–19:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-25T09:00:00.000Z",
+     "expiresAt": "2027-02-21T09:00:00.000Z",
+     "sourceIds": [
+      61,
+      60,
+      62,
+      5
+     ]
+    },
+    {
+     "id": 122,
+     "entityId": 31,
+     "type": "duration",
+     "key": "duration",
+     "value": "90 min",
+     "numericValue": 90,
+     "verifiedAt": "2026-07-28T09:00:00.000Z",
+     "expiresAt": "2028-07-27T09:00:00.000Z",
+     "sourceIds": [
+      61,
+      60,
+      62,
+      5
+     ]
+    },
+    {
+     "id": 123,
+     "entityId": 31,
+     "type": "transit",
+     "key": "transit",
+     "value": "Lalbagh metro at the west gate",
+     "numericValue": null,
+     "verifiedAt": "2026-07-13T09:00:00.000Z",
+     "expiresAt": "2028-07-12T09:00:00.000Z",
+     "sourceIds": [
+      61,
+      60,
+      62,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "name": "Shahi Samosa",
+   "slug": "shahi-samosa",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "street_food",
+   "typeLabel": "Street food",
+   "blurb": "Clock Tower counter selling mirchi vada and samosa by the hundred, from early morning.",
+   "lat": 26.2924,
+   "lon": 73.0246,
+   "popularity": 76,
+   "cityId": 3,
+   "lastVerifiedAt": "2026-08-27T09:00:00.000Z",
+   "path": "/india/rajasthan/jodhpur/food/shahi-samosa",
+   "sourceIds": [
+    33,
+    5
+   ],
+   "facts": [
+    {
+     "id": 67,
+     "entityId": 17,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "8:00–20:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-27T09:00:00.000Z",
+     "expiresAt": "2027-02-23T09:00:00.000Z",
+     "sourceIds": [
+      33,
+      5
+     ]
+    },
+    {
+     "id": 68,
+     "entityId": 17,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Pure veg",
+     "numericValue": null,
+     "verifiedAt": "2026-08-27T09:00:00.000Z",
+     "expiresAt": "2027-08-27T09:00:00.000Z",
+     "sourceIds": [
+      33,
+      5
+     ]
+    },
+    {
+     "id": 69,
+     "entityId": 17,
+     "type": "signature",
+     "key": "signature",
+     "value": "Mirchi vada",
+     "numericValue": null,
+     "verifiedAt": "2026-08-27T09:00:00.000Z",
+     "expiresAt": "2027-08-27T09:00:00.000Z",
+     "sourceIds": [
+      33,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "name": "Fontainhas",
+   "slug": "fontainhas",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "neighbourhood",
+   "typeLabel": "Latin Quarter",
+   "blurb": "Ochre and blue houses on narrow lanes — the last intact Portuguese quarter in India.",
+   "lat": 15.4989,
+   "lon": 73.8302,
+   "popularity": 75,
+   "cityId": 7,
+   "lastVerifiedAt": "2026-08-21T09:00:00.000Z",
+   "path": "/india/goa/panaji/places/fontainhas",
+   "sourceIds": [
+    58,
+    57,
+    5
+   ],
+   "facts": [
+    {
+     "id": 114,
+     "entityId": 29,
+     "type": "duration",
+     "key": "duration",
+     "value": "60 min",
+     "numericValue": 60,
+     "verifiedAt": "2026-07-23T09:00:00.000Z",
+     "expiresAt": "2028-07-22T09:00:00.000Z",
+     "sourceIds": [
+      58,
+      57,
+      5
+     ]
+    },
+    {
+     "id": 115,
+     "entityId": 29,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Quiet before 9:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-21T09:00:00.000Z",
+     "expiresAt": "2027-08-21T09:00:00.000Z",
+     "sourceIds": [
+      58,
+      57,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Handi Restaurant",
+   "slug": "handi-restaurant",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "restaurant",
+   "typeLabel": "Restaurant",
+   "blurb": "Charcoal laal maas and tandoori khargosh behind MI Road, part garden, part smoke.",
+   "lat": 26.9155,
+   "lon": 75.8064,
+   "popularity": 74,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-02T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/food/handi-restaurant",
+   "sourceIds": [
+    20,
+    21,
+    5
+   ],
+   "facts": [
+    {
+     "id": 37,
+     "entityId": 9,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "12:00–23:30",
+     "numericValue": null,
+     "verifiedAt": "2026-09-02T09:00:00.000Z",
+     "expiresAt": "2027-03-01T09:00:00.000Z",
+     "sourceIds": [
+      20,
+      21,
+      5
+     ]
+    },
+    {
+     "id": 38,
+     "entityId": 9,
+     "type": "signature",
+     "key": "signature",
+     "value": "Laal maas",
+     "numericValue": null,
+     "verifiedAt": "2026-09-02T09:00:00.000Z",
+     "expiresAt": "2027-09-02T09:00:00.000Z",
+     "sourceIds": [
+      20,
+      21,
+      5
+     ]
+    },
+    {
+     "id": 39,
+     "entityId": 9,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Book after 20:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-02T09:00:00.000Z",
+     "expiresAt": "2027-09-02T09:00:00.000Z",
+     "sourceIds": [
+      20,
+      21,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "Johari Bazaar",
+   "slug": "johari-bazaar",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "market",
+   "typeLabel": "Bazaar",
+   "blurb": "The jeweller’s street of the walled city — gemstones, textiles, and the best walking hour in Jaipur.",
+   "lat": 26.9196,
+   "lon": 75.8268,
+   "popularity": 72,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-09T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/places/johari-bazaar",
+   "sourceIds": [
+    13,
+    14,
+    5
+   ],
+   "facts": [
+    {
+     "id": 18,
+     "entityId": 5,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "11:00–20:00, closed Sun",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-03-08T09:00:00.000Z",
+     "sourceIds": [
+      13,
+      14,
+      5
+     ]
+    },
+    {
+     "id": 19,
+     "entityId": 5,
+     "type": "duration",
+     "key": "duration",
+     "value": "75 min",
+     "numericValue": 75,
+     "verifiedAt": "2026-07-23T09:00:00.000Z",
+     "expiresAt": "2028-07-22T09:00:00.000Z",
+     "sourceIds": [
+      13,
+      14,
+      5
+     ]
+    },
+    {
+     "id": 20,
+     "entityId": 5,
+     "type": "signature",
+     "key": "signature",
+     "value": "Bandhani & kundan",
+     "numericValue": null,
+     "verifiedAt": "2026-09-09T09:00:00.000Z",
+     "expiresAt": "2027-09-09T09:00:00.000Z",
+     "sourceIds": [
+      13,
+      14,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "name": "Kashi Chaat Bhandar",
+   "slug": "kashi-chaat-bhandar",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "street_food",
+   "typeLabel": "Street food",
+   "blurb": "Godowlia counter doing tamatar chaat and palak patta chaat to a standing crowd.",
+   "lat": 25.3109,
+   "lon": 83.009,
+   "popularity": 72,
+   "cityId": 6,
+   "lastVerifiedAt": "2026-08-23T09:00:00.000Z",
+   "path": "/india/uttar-pradesh/varanasi/food/kashi-chaat-bhandar",
+   "sourceIds": [
+    56,
+    5
+   ],
+   "facts": [
+    {
+     "id": 110,
+     "entityId": 28,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "10:00–22:30",
+     "numericValue": null,
+     "verifiedAt": "2026-08-23T09:00:00.000Z",
+     "expiresAt": "2027-02-19T09:00:00.000Z",
+     "sourceIds": [
+      56,
+      5
+     ]
+    },
+    {
+     "id": 111,
+     "entityId": 28,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Pure veg",
+     "numericValue": null,
+     "verifiedAt": "2026-08-23T09:00:00.000Z",
+     "expiresAt": "2027-08-23T09:00:00.000Z",
+     "sourceIds": [
+      56,
+      5
+     ]
+    },
+    {
+     "id": 112,
+     "entityId": 28,
+     "type": "signature",
+     "key": "signature",
+     "value": "Tamatar chaat",
+     "numericValue": null,
+     "verifiedAt": "2026-08-23T09:00:00.000Z",
+     "expiresAt": "2027-08-23T09:00:00.000Z",
+     "sourceIds": [
+      56,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "name": "Nizamuddin Dargah",
+   "slug": "nizamuddin-dargah",
+   "aliases": [],
+   "category": "culture",
+   "typeKey": "shrine",
+   "typeLabel": "Shrine",
+   "blurb": "The fourteenth-century Sufi shrine where qawwali is still sung on Thursday evenings.",
+   "lat": 28.5912,
+   "lon": 77.2425,
+   "popularity": 71,
+   "cityId": 4,
+   "lastVerifiedAt": "2026-08-24T09:00:00.000Z",
+   "path": "/india/delhi/delhi/culture/nizamuddin-dargah",
+   "sourceIds": [
+    43,
+    44,
+    5
+   ],
+   "facts": [
+    {
+     "id": 88,
+     "entityId": 22,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "Daily, qawwali Thu evening",
+     "numericValue": null,
+     "verifiedAt": "2026-08-24T09:00:00.000Z",
+     "expiresAt": "2027-02-20T09:00:00.000Z",
+     "sourceIds": [
+      43,
+      44,
+      5
+     ]
+    },
+    {
+     "id": 89,
+     "entityId": 22,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Very full on Thursdays",
+     "numericValue": null,
+     "verifiedAt": "2026-08-24T09:00:00.000Z",
+     "expiresAt": "2027-08-24T09:00:00.000Z",
+     "sourceIds": [
+      43,
+      44,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "Tapri Central",
+   "slug": "tapri-central",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "cafe",
+   "typeLabel": "Café",
+   "blurb": "Rooftop chai bar over Central Park — tea flights, poha, and the city’s most reliable laptop table.",
+   "lat": 26.9058,
+   "lon": 75.7986,
+   "popularity": 70,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-08T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/food/tapri-central",
+   "sourceIds": [
+    19,
+    18,
+    5
+   ],
+   "facts": [
+    {
+     "id": 33,
+     "entityId": 8,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "10:00–23:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-08T09:00:00.000Z",
+     "expiresAt": "2027-03-07T09:00:00.000Z",
+     "sourceIds": [
+      19,
+      18,
+      5
+     ]
+    },
+    {
+     "id": 34,
+     "entityId": 8,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Veg only",
+     "numericValue": null,
+     "verifiedAt": "2026-09-08T09:00:00.000Z",
+     "expiresAt": "2027-09-08T09:00:00.000Z",
+     "sourceIds": [
+      19,
+      18,
+      5
+     ]
+    },
+    {
+     "id": 35,
+     "entityId": 8,
+     "type": "signature",
+     "key": "signature",
+     "value": "Kulhad chai",
+     "numericValue": null,
+     "verifiedAt": "2026-09-08T09:00:00.000Z",
+     "expiresAt": "2027-09-08T09:00:00.000Z",
+     "sourceIds": [
+      19,
+      18,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "name": "Kala Ghoda",
+   "slug": "kala-ghoda",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "neighbourhood",
+   "typeLabel": "Arts district",
+   "blurb": "The crescent of galleries, museums and Victorian Gothic between Colaba and Fort.",
+   "lat": 18.9281,
+   "lon": 72.8319,
+   "popularity": 68,
+   "cityId": 5,
+   "lastVerifiedAt": "2026-08-25T09:00:00.000Z",
+   "path": "/india/maharashtra/mumbai/places/kala-ghoda",
+   "sourceIds": [
+    48,
+    49,
+    5
+   ],
+   "facts": [
+    {
+     "id": 95,
+     "entityId": 24,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "Galleries 11:00–19:00, closed Mon",
+     "numericValue": null,
+     "verifiedAt": "2026-08-25T09:00:00.000Z",
+     "expiresAt": "2027-02-21T09:00:00.000Z",
+     "sourceIds": [
+      48,
+      49,
+      5
+     ]
+    },
+    {
+     "id": 96,
+     "entityId": 24,
+     "type": "duration",
+     "key": "duration",
+     "value": "120 min",
+     "numericValue": 120,
+     "verifiedAt": "2026-07-23T09:00:00.000Z",
+     "expiresAt": "2028-07-22T09:00:00.000Z",
+     "sourceIds": [
+      48,
+      49,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "name": "Masala Chowk",
+   "slug": "masala-chowk",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "street_food",
+   "typeLabel": "Food court",
+   "blurb": "Open-air court at Ram Niwas Garden gathering the city’s street-food names in one paved circle.",
+   "lat": 26.9101,
+   "lon": 75.8196,
+   "popularity": 68,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-09-01T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/food/masala-chowk",
+   "sourceIds": [
+    23,
+    24,
+    5
+   ],
+   "facts": [
+    {
+     "id": 45,
+     "entityId": 11,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "10:00–22:00",
+     "numericValue": null,
+     "verifiedAt": "2026-09-01T09:00:00.000Z",
+     "expiresAt": "2027-02-28T09:00:00.000Z",
+     "sourceIds": [
+      23,
+      24,
+      5
+     ]
+    },
+    {
+     "id": 46,
+     "entityId": 11,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Mostly veg",
+     "numericValue": null,
+     "verifiedAt": "2026-09-01T09:00:00.000Z",
+     "expiresAt": "2027-09-01T09:00:00.000Z",
+     "sourceIds": [
+      23,
+      24,
+      5
+     ]
+    },
+    {
+     "id": 47,
+     "entityId": 11,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Evenings busy",
+     "numericValue": null,
+     "verifiedAt": "2026-09-01T09:00:00.000Z",
+     "expiresAt": "2027-09-01T09:00:00.000Z",
+     "sourceIds": [
+      23,
+      24,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "name": "Ritz Classic",
+   "slug": "ritz-classic",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "restaurant",
+   "typeLabel": "Restaurant",
+   "blurb": "The Panaji fish-thali room locals actually use, upstairs and unglamorous.",
+   "lat": 15.4972,
+   "lon": 73.8264,
+   "popularity": 67,
+   "cityId": 7,
+   "lastVerifiedAt": "2026-08-24T09:00:00.000Z",
+   "path": "/india/goa/panaji/food/ritz-classic",
+   "sourceIds": [
+    59,
+    5
+   ],
+   "facts": [
+    {
+     "id": 117,
+     "entityId": 30,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "11:00–15:30, 19:00–22:30",
+     "numericValue": null,
+     "verifiedAt": "2026-08-24T09:00:00.000Z",
+     "expiresAt": "2027-02-20T09:00:00.000Z",
+     "sourceIds": [
+      59,
+      5
+     ]
+    },
+    {
+     "id": 118,
+     "entityId": 30,
+     "type": "signature",
+     "key": "signature",
+     "value": "Kingfish thali",
+     "numericValue": null,
+     "verifiedAt": "2026-08-24T09:00:00.000Z",
+     "expiresAt": "2027-08-24T09:00:00.000Z",
+     "sourceIds": [
+      59,
+      5
+     ]
+    },
+    {
+     "id": 119,
+     "entityId": 30,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Full at 13:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-24T09:00:00.000Z",
+     "expiresAt": "2027-08-24T09:00:00.000Z",
+     "sourceIds": [
+      59,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "name": "Jagdish Temple",
+   "slug": "jagdish-temple",
+   "aliases": [],
+   "category": "places",
+   "typeKey": "temple",
+   "typeLabel": "Temple",
+   "blurb": "The 1651 Vishnu temple above the bazaar — thirty-two steps, and an aarti worth timing.",
+   "lat": 24.5793,
+   "lon": 73.6839,
+   "popularity": 66,
+   "cityId": 2,
+   "lastVerifiedAt": "2026-08-28T09:00:00.000Z",
+   "path": "/india/rajasthan/udaipur/places/jagdish-temple",
+   "sourceIds": [
+    27,
+    28,
+    5
+   ],
+   "facts": [
+    {
+     "id": 56,
+     "entityId": 14,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "5:00–14:00, 16:00–22:00",
+     "numericValue": null,
+     "verifiedAt": "2026-08-28T09:00:00.000Z",
+     "expiresAt": "2027-02-24T09:00:00.000Z",
+     "sourceIds": [
+      27,
+      28,
+      5
+     ]
+    },
+    {
+     "id": 57,
+     "entityId": 14,
+     "type": "duration",
+     "key": "duration",
+     "value": "20 min",
+     "numericValue": 20,
+     "verifiedAt": "2026-07-23T09:00:00.000Z",
+     "expiresAt": "2028-07-22T09:00:00.000Z",
+     "sourceIds": [
+      27,
+      28,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "name": "Millets of Mewar",
+   "slug": "millets-of-mewar",
+   "aliases": [],
+   "category": "food",
+   "typeKey": "restaurant",
+   "typeLabel": "Restaurant",
+   "blurb": "Hanuman Ghat kitchen built on local millet — the one health-forward menu in the old city that is actually good.",
+   "lat": 24.5769,
+   "lon": 73.6793,
+   "popularity": 58,
+   "cityId": 2,
+   "lastVerifiedAt": "2026-08-26T09:00:00.000Z",
+   "path": "/india/rajasthan/udaipur/food/millets-of-mewar",
+   "sourceIds": [
+    29,
+    5
+   ],
+   "facts": [
+    {
+     "id": 59,
+     "entityId": 15,
+     "type": "opening_hours",
+     "key": "hours",
+     "value": "8:00–22:30",
+     "numericValue": null,
+     "verifiedAt": "2026-08-26T09:00:00.000Z",
+     "expiresAt": "2027-02-22T09:00:00.000Z",
+     "sourceIds": [
+      29,
+      5
+     ]
+    },
+    {
+     "id": 60,
+     "entityId": 15,
+     "type": "veg_status",
+     "key": "veg",
+     "value": "Veg and vegan options",
+     "numericValue": null,
+     "verifiedAt": "2026-08-26T09:00:00.000Z",
+     "expiresAt": "2027-08-26T09:00:00.000Z",
+     "sourceIds": [
+      29,
+      5
+     ]
+    },
+    {
+     "id": 61,
+     "entityId": 15,
+     "type": "signature",
+     "key": "signature",
+     "value": "Millet pancakes",
+     "numericValue": null,
+     "verifiedAt": "2026-08-26T09:00:00.000Z",
+     "expiresAt": "2027-08-26T09:00:00.000Z",
+     "sourceIds": [
+      29,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "name": "Gangaur",
+   "slug": "gangaur-festival",
+   "aliases": [],
+   "category": "culture",
+   "typeKey": "festival",
+   "typeLabel": "Festival",
+   "blurb": "Eighteen days of processions in March or April, ending with the Gangaur idols carried to the water.",
+   "lat": 26.9247,
+   "lon": 75.8236,
+   "popularity": 55,
+   "cityId": 1,
+   "lastVerifiedAt": "2026-08-22T09:00:00.000Z",
+   "path": "/india/rajasthan/jaipur/culture/gangaur-festival",
+   "sourceIds": [
+    4,
+    5
+   ],
+   "facts": [
+    {
+     "id": 48,
+     "entityId": 12,
+     "type": "season",
+     "key": "season",
+     "value": "March–April (Chaitra)",
+     "numericValue": null,
+     "verifiedAt": "2026-08-22T09:00:00.000Z",
+     "expiresAt": "2027-08-22T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      5
+     ]
+    },
+    {
+     "id": 50,
+     "entityId": 12,
+     "type": "crowd",
+     "key": "crowd",
+     "value": "Very heavy on procession day",
+     "numericValue": null,
+     "verifiedAt": "2026-08-22T09:00:00.000Z",
+     "expiresAt": "2027-08-22T09:00:00.000Z",
+     "sourceIds": [
+      4,
+      5
+     ]
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "1": {
+   "id": 1,
+   "title": "Wikidata Q456817",
+   "url": "https://www.wikidata.org/wiki/Q456817",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "2": {
+   "id": 2,
+   "title": "ASI ticketed monuments",
+   "url": "https://asi.nic.in/",
+   "publisher": "Archaeological Survey of India",
+   "tier": 1
+  },
+  "3": {
+   "id": 3,
+   "title": "OpenStreetMap way 30112",
+   "url": "https://www.openstreetmap.org/way/30112",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "4": {
+   "id": 4,
+   "title": "Rajasthan Tourism — Amer",
+   "url": "https://www.tourism.rajasthan.gov.in/",
+   "publisher": "Rajasthan Tourism",
+   "tier": 2
+  },
+  "5": {
+   "id": 5,
+   "title": "Editor visit note",
+   "url": null,
+   "publisher": null,
+   "tier": 6
+  },
+  "6": {
+   "id": 6,
+   "title": "Wikidata Q836531",
+   "url": "https://www.wikidata.org/wiki/Q836531",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "7": {
+   "id": 7,
+   "title": "OpenStreetMap way 41220",
+   "url": "https://www.openstreetmap.org/way/41220",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "8": {
+   "id": 8,
+   "title": "Wikidata Q12816495",
+   "url": "https://www.wikidata.org/wiki/Q12816495",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "9": {
+   "id": 9,
+   "title": "UNESCO World Heritage List — Jantar Mantar",
+   "url": "https://whc.unesco.org/en/list/1338/",
+   "publisher": "UNESCO",
+   "tier": 1
+  },
+  "10": {
+   "id": 10,
+   "title": "OpenStreetMap way 39902",
+   "url": "https://www.openstreetmap.org/way/39902",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "11": {
+   "id": 11,
+   "title": "Wikidata Q2101385",
+   "url": "https://www.wikidata.org/wiki/Q2101385",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "12": {
+   "id": 12,
+   "title": "OpenStreetMap way 51230",
+   "url": "https://www.openstreetmap.org/way/51230",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "13": {
+   "id": 13,
+   "title": "OpenStreetMap way 22013",
+   "url": "https://www.openstreetmap.org/way/22013",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "14": {
+   "id": 14,
+   "title": "Wikivoyage — Jaipur/Buy",
+   "url": "https://en.wikivoyage.org/wiki/Jaipur",
+   "publisher": "Wikivoyage",
+   "tier": 6
+  },
+  "15": {
+   "id": 15,
+   "title": "Wikidata Q17017425",
+   "url": "https://www.wikidata.org/wiki/Q17017425",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "16": {
+   "id": 16,
+   "title": "OpenStreetMap node 4471221",
+   "url": "https://www.openstreetmap.org/node/4471221",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "17": {
+   "id": 17,
+   "title": "OpenStreetMap node 5518902",
+   "url": "https://www.openstreetmap.org/node/5518902",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "18": {
+   "id": 18,
+   "title": "OpenStreetMap node 6612340",
+   "url": "https://www.openstreetmap.org/node/6612340",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "19": {
+   "id": 19,
+   "title": "Café website — hours",
+   "url": null,
+   "publisher": null,
+   "tier": 2
+  },
+  "20": {
+   "id": 20,
+   "title": "OpenStreetMap node 7781022",
+   "url": "https://www.openstreetmap.org/node/7781022",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "21": {
+   "id": 21,
+   "title": "Press review, 2025",
+   "url": null,
+   "publisher": null,
+   "tier": 5
+  },
+  "22": {
+   "id": 22,
+   "title": "OpenStreetMap node 3390118",
+   "url": "https://www.openstreetmap.org/node/3390118",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "23": {
+   "id": 23,
+   "title": "Jaipur Municipal Corporation notice",
+   "url": null,
+   "publisher": "Jaipur Municipal Corporation",
+   "tier": 1
+  },
+  "24": {
+   "id": 24,
+   "title": "OpenStreetMap way 88120",
+   "url": "https://www.openstreetmap.org/way/88120",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "25": {
+   "id": 25,
+   "title": "Wikidata Q2945282",
+   "url": "https://www.wikidata.org/wiki/Q2945282",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "26": {
+   "id": 26,
+   "title": "OpenStreetMap way 44120",
+   "url": "https://www.openstreetmap.org/way/44120",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "27": {
+   "id": 27,
+   "title": "Wikidata Q6122414",
+   "url": "https://www.wikidata.org/wiki/Q6122414",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "28": {
+   "id": 28,
+   "title": "OpenStreetMap way 44890",
+   "url": "https://www.openstreetmap.org/way/44890",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "29": {
+   "id": 29,
+   "title": "OpenStreetMap node 6612999",
+   "url": "https://www.openstreetmap.org/node/6612999",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "30": {
+   "id": 30,
+   "title": "Wikidata Q1141675",
+   "url": "https://www.wikidata.org/wiki/Q1141675",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "31": {
+   "id": 31,
+   "title": "Mehrangarh Museum Trust",
+   "url": null,
+   "publisher": null,
+   "tier": 2
+  },
+  "32": {
+   "id": 32,
+   "title": "OpenStreetMap way 51902",
+   "url": "https://www.openstreetmap.org/way/51902",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "33": {
+   "id": 33,
+   "title": "OpenStreetMap node 7712004",
+   "url": "https://www.openstreetmap.org/node/7712004",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "34": {
+   "id": 34,
+   "title": "Wikidata Q189648",
+   "url": "https://www.wikidata.org/wiki/Q189648",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "35": {
+   "id": 35,
+   "title": "UNESCO World Heritage List — Humayun’s Tomb",
+   "url": "https://whc.unesco.org/en/list/232/",
+   "publisher": "UNESCO",
+   "tier": 1
+  },
+  "36": {
+   "id": 36,
+   "title": "OpenStreetMap way 12010",
+   "url": "https://www.openstreetmap.org/way/12010",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "37": {
+   "id": 37,
+   "title": "Wikidata Q187635",
+   "url": "https://www.wikidata.org/wiki/Q187635",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "38": {
+   "id": 38,
+   "title": "UNESCO World Heritage List — Qutb Minar",
+   "url": "https://whc.unesco.org/en/list/233/",
+   "publisher": "UNESCO",
+   "tier": 1
+  },
+  "39": {
+   "id": 39,
+   "title": "OpenStreetMap way 13330",
+   "url": "https://www.openstreetmap.org/way/13330",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "40": {
+   "id": 40,
+   "title": "OpenStreetMap node 22119",
+   "url": "https://www.openstreetmap.org/node/22119",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "41": {
+   "id": 41,
+   "title": "Press feature, 2024",
+   "url": null,
+   "publisher": null,
+   "tier": 5
+  },
+  "42": {
+   "id": 42,
+   "title": "OpenStreetMap way 15501",
+   "url": "https://www.openstreetmap.org/way/15501",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "43": {
+   "id": 43,
+   "title": "Delhi Tourism",
+   "url": null,
+   "publisher": "Delhi Tourism",
+   "tier": 2
+  },
+  "44": {
+   "id": 44,
+   "title": "Wikidata Q2422626",
+   "url": "https://www.wikidata.org/wiki/Q2422626",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "45": {
+   "id": 45,
+   "title": "Wikidata Q1367604",
+   "url": "https://www.wikidata.org/wiki/Q1367604",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "46": {
+   "id": 46,
+   "title": "OpenStreetMap way 9920",
+   "url": "https://www.openstreetmap.org/way/9920",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "47": {
+   "id": 47,
+   "title": "Maharashtra Tourism",
+   "url": null,
+   "publisher": "Maharashtra Tourism",
+   "tier": 2
+  },
+  "48": {
+   "id": 48,
+   "title": "UNESCO World Heritage List — Victorian Gothic and Art Deco Ensembles",
+   "url": "https://whc.unesco.org/en/list/1480/",
+   "publisher": "UNESCO",
+   "tier": 1
+  },
+  "49": {
+   "id": 49,
+   "title": "OpenStreetMap way 10021",
+   "url": "https://www.openstreetmap.org/way/10021",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "50": {
+   "id": 50,
+   "title": "OpenStreetMap node 33120",
+   "url": "https://www.openstreetmap.org/node/33120",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "51": {
+   "id": 51,
+   "title": "Wikidata Q2514989",
+   "url": "https://www.wikidata.org/wiki/Q2514989",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "52": {
+   "id": 52,
+   "title": "Maharashtra Tourism — cuisine",
+   "url": null,
+   "publisher": "Maharashtra Tourism",
+   "tier": 2
+  },
+  "53": {
+   "id": 53,
+   "title": "Wikidata Q2295101",
+   "url": "https://www.wikidata.org/wiki/Q2295101",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "54": {
+   "id": 54,
+   "title": "Uttar Pradesh Tourism",
+   "url": null,
+   "publisher": "UP Tourism",
+   "tier": 2
+  },
+  "55": {
+   "id": 55,
+   "title": "OpenStreetMap way 60110",
+   "url": "https://www.openstreetmap.org/way/60110",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "56": {
+   "id": 56,
+   "title": "OpenStreetMap node 61200",
+   "url": "https://www.openstreetmap.org/node/61200",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "57": {
+   "id": 57,
+   "title": "OpenStreetMap way 71220",
+   "url": "https://www.openstreetmap.org/way/71220",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "58": {
+   "id": 58,
+   "title": "Goa Tourism",
+   "url": null,
+   "publisher": "Goa Tourism",
+   "tier": 2
+  },
+  "59": {
+   "id": 59,
+   "title": "OpenStreetMap node 71990",
+   "url": "https://www.openstreetmap.org/node/71990",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "60": {
+   "id": 60,
+   "title": "Wikidata Q2632473",
+   "url": "https://www.wikidata.org/wiki/Q2632473",
+   "publisher": "Wikidata",
+   "tier": 4
+  },
+  "61": {
+   "id": 61,
+   "title": "Karnataka Tourism",
+   "url": null,
+   "publisher": "Karnataka Tourism",
+   "tier": 2
+  },
+  "62": {
+   "id": 62,
+   "title": "OpenStreetMap way 80110",
+   "url": "https://www.openstreetmap.org/way/80110",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "63": {
+   "id": 63,
+   "title": "OpenStreetMap node 80990",
+   "url": "https://www.openstreetmap.org/node/80990",
+   "publisher": "OpenStreetMap contributors",
+   "tier": 4
+  },
+  "64": {
+   "id": 64,
+   "title": "Press feature, 2023",
+   "url": null,
+   "publisher": null,
+   "tier": 5
+  }
+ },
+ "builtAt": 1797597220802
+}
