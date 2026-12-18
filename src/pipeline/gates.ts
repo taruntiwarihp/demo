@@ -122,7 +122,21 @@ export function gateG1(copy: DraftCopy, ctx: GateContext): GateResult & { ground
     reasons.push(`name "${noun}" is not in any fact`);
   }
 
+  // Wave 1: a page outside India never states an amount in rupees, even one a fact gives.
+  if (!isIndiaCountry(ctx.entity.countryName)) {
+    const m = prose.match(RUPEE_RE);
+    if (m) reasons.push(`rupee amount "${m[0].trim()}" on a page outside India (${ctx.entity.countryName}): prices there are in the local currency`);
+  }
+
   return { gate: 'G1', passed: reasons.length === 0, critical: true, score: null, reasons, groundedBy };
+}
+
+/** ₹, Rs, INR or the word rupee(s). */
+export const RUPEE_RE = /₹\s*\d*|\bRs\.?\s*\d|\bINR\b|\brupees?\b/i;
+
+/** No country (a seeded dish carries only a state) counts as India. */
+export function isIndiaCountry(countryName: string | null | undefined): boolean {
+  return !countryName || normalise(countryName) === 'india';
 }
 
 /* ── G2 source reliability ───────────────────────────────────────────────── */

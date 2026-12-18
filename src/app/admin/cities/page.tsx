@@ -7,18 +7,25 @@ import { cityPublishInput, waveCities } from '@/lib/city-admin';
 import { PageHeader, Table, Th, Td, StateBadge, Button, EmptyRow } from '@/components/admin/ui';
 import { publishCity, saveCityIntro } from './actions';
 
-export const metadata = { title: 'Wave 0 cities' };
+export const metadata = { title: 'Target cities' };
 export const dynamic = 'force-dynamic';
 
 /**
- * Wave 0 (roadmap Phase 4): the India target cities, how close each is to the
+ * Waves 0 and 1 (roadmap Phase 4): the target cities (India, then UAE,
+ * Thailand, Singapore, Vietnam), filterable by country, how close each is to the
  * city-page minimum, and the two editor steps that publish a new city:
  * write or approve its intro, then publish (checked again on the server).
  */
-export default async function CitiesPage() {
+const COUNTRY_FILTER = [
+  ['india', 'India'], ['united-arab-emirates', 'UAE'], ['thailand', 'Thailand'], ['singapore', 'Singapore'], ['vietnam', 'Vietnam'],
+] as const;
+
+export default async function CitiesPage({ searchParams }: { searchParams: Promise<{ country?: string }> }) {
   const session = await getSession();
   if (!session) redirect(routes.admin.login());
-  const cities = await waveCities();
+  const sp = await searchParams;
+  const country = COUNTRY_FILTER.find(([slug]) => slug === sp.country)?.[0];
+  const cities = await waveCities(country);
   const checks = new Map(await Promise.all(cities.filter((c) => c.state !== 'published').map(async (c) => {
     const input = await cityPublishInput(c.id);
     return [c.id, input ? cityPublishCheck(input) : null] as const;
@@ -28,9 +35,21 @@ export default async function CitiesPage() {
   return (
     <>
       <PageHeader
-        title="Wave 0 cities"
-        subtitle={`${cities.length} India target cities, ${live} live. A new city goes public only with an approved intro, 8 approved places across 2 categories (each with a photo) and a city photo. Places discovered from Wikidata wait in the queue as drafts until you approve them.`}
+        title="Target cities"
+        subtitle={`${cities.length} target cities${country ? ` in ${COUNTRY_FILTER.find(([s]) => s === country)?.[1]}` : ' (wave 0: India; wave 1: UAE, Thailand, Singapore, Vietnam)'}, ${live} live. A new city goes public only with an approved intro, 8 approved places across 2 categories (each with a photo) and a city photo. The same rule holds in every country. Places discovered from Wikidata wait in the queue as drafts until you approve them.`}
       />
+      <nav aria-label="Filter by country" className="mb-4 flex flex-wrap gap-1.5 text-[13px]">
+        <Link href={routes.admin.cities()}
+          className={`rounded-full border px-2.5 py-0.5 ${!country ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
+          All countries
+        </Link>
+        {COUNTRY_FILTER.map(([slug, label]) => (
+          <Link key={slug} href={`${routes.admin.cities()}?country=${slug}`}
+            className={`rounded-full border px-2.5 py-0.5 ${country === slug ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
+            {label}
+          </Link>
+        ))}
+      </nav>
       <Table>
         <thead>
           <tr>
@@ -50,8 +69,8 @@ export default async function CitiesPage() {
             return (
               <tr key={c.id} className="align-top">
                 <Td>
-                  <Link href={routes.city(c.stateSlug, c.slug)} className="font-medium hover:underline">{c.name}</Link>
-                  <p className="text-[12px] text-ink-soft">{c.regionName}{c.regionState !== 'published' ? ' (region not live yet)' : ''}</p>
+                  <Link href={routes.city(c.stateSlug, c.slug, c.countrySlug)} className="font-medium hover:underline">{c.name}</Link>
+                  <p className="text-[12px] text-ink-soft">{c.regionName}, {c.countryName} · wave {c.wave}{c.regionState !== 'published' ? ' (region not live yet)' : ''}</p>
                 </Td>
                 <Td><StateBadge state={c.state} /></Td>
                 <Td className="tabular-nums text-[13px]">

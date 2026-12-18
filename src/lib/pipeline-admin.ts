@@ -90,18 +90,34 @@ export async function reviewProgress() {
   return { ...(r ?? { reviewed: 0, approved: 0, rejected: 0, waiting: 0, failed: 0 }), of: FULL_REVIEW_PAGES };
 }
 
-/** Cities that have a version waiting, for the queue's city filter. */
-export async function reviewCities() {
+/** Cities that have a version waiting, for the queue's city filter (only one country's when one is chosen). */
+export async function reviewCities(countrySlug?: string) {
   return rows<{ slug: string; name: string; n: number }>(sql`
     SELECT c.slug, c.name, COUNT(*)::int AS n
       FROM page_versions v JOIN entities e ON e.id = v.entity_id JOIN cities c ON c.id = e.city_id
+      JOIN states s ON s.id = c.state_id JOIN countries co ON co.id = s.country_id
      WHERE v.status IN ('editor_review', 'gate_failed')
+       AND (${countrySlug ?? null}::text IS NULL OR co.slug = ${countrySlug ?? null})
      GROUP BY c.slug, c.name ORDER BY c.name`);
+}
+
+/** Countries with a version waiting or a target city (Phase 4 wave 1), for the queue's country filter. */
+export async function reviewCountries() {
+  return rows<{ slug: string; name: string; n: number }>(sql`
+    SELECT co.slug, co.name, COUNT(v.id)::int AS n
+      FROM countries co
+      JOIN states s ON s.country_id = co.id
+      JOIN cities c ON c.state_id = s.id
+      JOIN entities e ON e.city_id = c.id
+      LEFT JOIN page_versions v ON v.entity_id = e.id AND v.status IN ('editor_review', 'gate_failed')
+     WHERE e.state <> 'archived'
+     GROUP BY co.slug, co.name
+     ORDER BY (co.slug = 'india') DESC, co.name`);
 }
 
 /** Generated versions waiting on a person, OLDEST first (the order they should be read in), with what the page says now. */
 export async function versionsForReview(
-  limit = 20, opts: { citySlug?: string; status?: 'editor_review' | 'gate_failed' } = {},
+  limit = 20, opts: { citySlug?: string; countrySlug?: string; status?: 'editor_review' | 'gate_failed' } = {},
 ): Promise<ReviewVersion[]> {
   const statuses = opts.status ? [opts.status] : ['editor_review', 'gate_failed'];
   const vs = await rows<{
@@ -110,13 +126,17 @@ export async function versionsForReview(
     rewrite_no: number; outcome: string | null; created_at: Date; judge: ReviewVersion['judge']; answer: string | null;
     blocks: ReviewVersion['blocks']; faqs: ReviewVersion['faqs']; current_answer: string | null; suggestion: string | null;
   }>(sql`
-    SELECT v.id, v.entity_id, e.name, c.name AS city_name, e.state::text AS state, v.status, v.model, v.prompt_version, v.rewrite_no, v.outcome,
+    SELECT v.id, v.entity_id, e.name,
+           c.name || CASE WHEN co.slug IS NOT NULL AND co.slug <> 'india' THEN ', ' || co.name ELSE '' END AS city_name,
+           e.state::text AS state, v.status, v.model, v.prompt_version, v.rewrite_no, v.outcome,
            v.created_at, v.judge, v.answer, v.blocks, v.faqs, e.answer AS current_answer,
            (SELECT c.payload->>'wikidataSuggestion' FROM content_jobs c
              WHERE c.target_id = v.entity_id AND c.stage = 'collect' ORDER BY c.id DESC LIMIT 1) AS suggestion
       FROM page_versions v JOIN entities e ON e.id = v.entity_id LEFT JOIN cities c ON c.id = e.city_id
+      LEFT JOIN states s ON s.id = c.state_id LEFT JOIN countries co ON co.id = s.country_id
      WHERE v.status IN (${sql.join(statuses.map((s) => sql`${s}`), sql`, `)})
        AND (${opts.citySlug ?? null}::text IS NULL OR c.slug = ${opts.citySlug ?? null})
+       AND (${opts.countrySlug ?? null}::text IS NULL OR co.slug = ${opts.countrySlug ?? null})
      ORDER BY v.created_at, v.id LIMIT ${limit}`);
   if (!vs.length) return [];
   const ids = vs.map((v) => v.id);

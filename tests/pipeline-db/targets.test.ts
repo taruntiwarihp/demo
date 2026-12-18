@@ -23,8 +23,11 @@ before(async () => {
   await client.query('BEGIN');
   // Only the rows this test makes are candidates: everything else is put out of reach for the transaction.
   await client.query(`UPDATE entities SET state = 'archived' WHERE state IN ('published', 'draft', 'research', 'needs_recheck')`);
-  const cs = await q<{ id: number; state_id: number }>(`SELECT id, state_id FROM cities WHERE state = 'draft' ORDER BY id LIMIT 2`);
-  assert.equal(cs.length, 2, 'the copy has two stub cities');
+  // Two India stub cities: since wave 1 the country decides the interleave, so the city must be pinned to India.
+  const cs = await q<{ id: number; state_id: number }>(
+    `SELECT c.id, c.state_id FROM cities c JOIN states s ON s.id = c.state_id JOIN countries co ON co.id = s.country_id
+      WHERE c.state = 'draft' AND co.slug = 'india' ORDER BY c.id LIMIT 2`);
+  assert.equal(cs.length, 2, 'the copy has two India stub cities');
   [cityA, cityB] = [cs[0]!.id, cs[1]!.id];
   // City A has five new places, city B two; one published page in A.
   const add = (city: number, name: string, pop: number, state = 'research') => q(
@@ -60,4 +63,22 @@ test('an entry already started in this cycle is not picked again (its slot is no
   for (const id of first) await enqueue(q, { targetId: id, stage: 'collect', input: { cycle: CYCLE } });
   const next = await names(await pickTargets(q, 2, CYCLE));
   assert.deepEqual(next.sort(), ['a2', 'b2']);
+});
+
+test('wave 1: about two India entries for every entry abroad, both queues fair', async () => {
+  const [th] = await q<{ id: number }>(
+    `SELECT c.id FROM cities c JOIN states s ON s.id = c.state_id JOIN countries co ON co.id = s.country_id
+      WHERE co.slug = 'thailand' AND c.state = 'draft' ORDER BY c.population DESC NULLS LAST, c.id LIMIT 1`);
+  assert.ok(th, 'the copy has a Thai stub city');
+  for (const [i, n] of ['t1', 't2', 't3', 't4'].entries()) {
+    await q(`INSERT INTO entities (city_id, category, slug, name, type_key, type_label, state, popularity)
+             VALUES ($1, 'places', $2, $2, 'temple', 'Temple', 'research', $3)`, [th!.id, `selftest-${n}`, 40 - i]);
+  }
+  const picked = await names(await pickTargets(q, 9, 'selftest-wave1', 2));
+  // India drafts a1 b1 a2 b2 a3 a4 a5 (fair as before), Thai t1..t4: I I T I I T I I T.
+  assert.deepEqual(picked.map((n) => (n!.startsWith('t') ? 'T' : 'I')).join(''), 'IITIITIIT');
+  assert.deepEqual(picked.filter((n) => n!.startsWith('t')), ['t1', 't2', 't3']);
+  // When India's drafts run out the rest comes from abroad; rewrites of live pages stay last.
+  const wide = await names(await pickTargets(q, 12, 'selftest-wave1', 2));
+  assert.deepEqual(wide.slice(9), ['a5', 't4', 'a-live']);
 });

@@ -9,7 +9,7 @@ import { routes } from '@/lib/routes';
 import { formatDate } from '@/lib/format';
 import { PageHeader, Table, Th, Td, StateBadge, EmptyRow } from '@/components/admin/ui';
 import { VersionReview } from '@/components/admin/VersionReview';
-import { reviewCities, reviewProgress, versionsForReview } from '@/lib/pipeline-admin';
+import { reviewCities, reviewCountries, reviewProgress, versionsForReview } from '@/lib/pipeline-admin';
 
 export const metadata = { title: 'Approval queue' };
 export const dynamic = 'force-dynamic';
@@ -23,14 +23,16 @@ export const dynamic = 'force-dynamic';
  * They are different problems but the same decision — "does this go out, or
  * does it come down".
  */
-export default async function QueuePage({ searchParams }: { searchParams: Promise<{ city?: string; show?: string }> }) {
+export default async function QueuePage({ searchParams }: { searchParams: Promise<{ city?: string; show?: string; country?: string }> }) {
   const session = await getSession();
   if (!session) redirect(routes.admin.login());
   const sp = await searchParams;
   const citySlug = typeof sp.city === 'string' && /^[a-z0-9-]{1,64}$/.test(sp.city) ? sp.city : undefined;
+  const countrySlug = typeof sp.country === 'string' && /^[a-z0-9-]{1,64}$/.test(sp.country) ? sp.country : undefined;
   const show = sp.show === 'failed' ? 'gate_failed' : sp.show === 'all' ? undefined : 'editor_review';
-  const queueHref = (o: { city?: string; show?: string }) => {
+  const queueHref = (o: { city?: string; show?: string; country?: string }) => {
     const p = new URLSearchParams();
+    if (o.country) p.set('country', o.country);
     if (o.city) p.set('city', o.city);
     if (o.show && o.show !== 'review') p.set('show', o.show);
     const s = p.toString();
@@ -38,7 +40,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
   };
   const showKey = sp.show === 'failed' ? 'failed' : sp.show === 'all' ? 'all' : 'review';
 
-  const [awaitingReview, lapsed, unillustrated, reports, drafts, progress, draftCities] = await Promise.all([
+  const [awaitingReview, lapsed, unillustrated, reports, drafts, progress, draftCities, draftCountries] = await Promise.all([
     db
       .select({
         id: entities.id,
@@ -101,9 +103,10 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
       .limit(50),
 
     // Pipeline drafts (roadmap Phase 3): nothing generated is live until approved here.
-    versionsForReview(20, { citySlug, status: show }),
+    versionsForReview(20, { citySlug, countrySlug, status: show }),
     reviewProgress(),
-    reviewCities(),
+    reviewCities(countrySlug),
+    reviewCountries(),
   ]);
 
   return (
@@ -126,18 +129,29 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
         </p>
         <nav aria-label="Filter drafts" className="mb-3 flex flex-wrap gap-1.5 text-[13px]">
           {(['review', 'failed', 'all'] as const).map((k) => (
-            <Link key={k} href={queueHref({ city: citySlug, show: k })}
+            <Link key={k} href={queueHref({ city: citySlug, show: k, country: countrySlug })}
               className={`rounded-full border px-2.5 py-0.5 ${showKey === k ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
               {k === 'review' ? 'Ready for review' : k === 'failed' ? 'Failed a gate' : 'Both'}
             </Link>
           ))}
           <span className="mx-1 self-center text-ink-soft">·</span>
           <Link href={queueHref({ show: showKey })}
+            className={`rounded-full border px-2.5 py-0.5 ${!countrySlug ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
+            All countries
+          </Link>
+          {draftCountries.map((c) => (
+            <Link key={c.slug} href={queueHref({ country: c.slug, show: showKey })}
+              className={`rounded-full border px-2.5 py-0.5 ${countrySlug === c.slug ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
+              {c.name} {c.n}
+            </Link>
+          ))}
+          <span className="mx-1 self-center text-ink-soft">·</span>
+          <Link href={queueHref({ show: showKey, country: countrySlug })}
             className={`rounded-full border px-2.5 py-0.5 ${!citySlug ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
             All cities
           </Link>
           {draftCities.map((c) => (
-            <Link key={c.slug} href={queueHref({ city: c.slug, show: showKey })}
+            <Link key={c.slug} href={queueHref({ city: c.slug, show: showKey, country: countrySlug })}
               className={`rounded-full border px-2.5 py-0.5 ${citySlug === c.slug ? 'border-ink bg-ink text-white' : 'border-[#E3E0DA] bg-white'}`}>
               {c.name} {c.n}
             </Link>

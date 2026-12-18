@@ -153,19 +153,34 @@ export async function writeRequests(ctx: StageCtx, runId: number, maxCalls: numb
 /* ── which entries a run starts ─────────────────────────────────────────── */
 
 /**
+ * India first (Phase 4 wave 1): about this many India entries are started for
+ * every entry outside India, while both have work. PIPELINE_INDIA_RATIO
+ * overrides it; the cron line's caps are unchanged.
+ */
+export const INDIA_PER_WAVE1 = Math.max(1, Number(process.env.PIPELINE_INDIA_RATIO || 2));
+
+/**
  * Fair across cities: each city's entries are ranked (never-written first,
  * then most-linked, then oldest version), and the run takes rank 1 of every
  * city before rank 2 of any. Unpublished entries (wave 0) go before rewrites
  * of live pages. An entry whose collect job for this cycle already exists is
  * skipped: re-enqueueing it would add nothing and waste the slot.
+ *
+ * Wave 1: inside each of those tiers India and the other countries form two
+ * fair queues, interleaved INDIA_PER_WAVE1 : 1 (India, India, abroad, India,
+ * India, abroad …). When one queue is empty the other fills the run.
  */
-export async function pickTargets(q: Q, maxItems: number, cycle: string): Promise<number[]> {
+export async function pickTargets(q: Q, maxItems: number, cycle: string, indiaPerWave1 = INDIA_PER_WAVE1): Promise<number[]> {
   const collectHash = hashOf({ cycle });
   const rows = await q<{ id: number }>(
     `WITH c AS (
        SELECT e.id, e.city_id, e.state, e.popularity,
+              COALESCE(co.slug = 'india', TRUE) AS india,
               (SELECT MAX(v.created_at) FROM page_versions v WHERE v.entity_id = e.id) AS last_version
          FROM entities e
+         LEFT JOIN cities ci ON ci.id = e.city_id
+         LEFT JOIN states st ON st.id = COALESCE(ci.state_id, e.state_id)
+         LEFT JOIN countries co ON co.id = st.country_id
         WHERE e.state IN ('published', 'draft', 'research', 'needs_recheck')
           AND NOT EXISTS (SELECT 1 FROM content_jobs j
                            WHERE j.target_type = 'entity' AND j.target_id = e.id AND j.stage = 'collect' AND j.input_hash = $2)
@@ -174,11 +189,18 @@ export async function pickTargets(q: Q, maxItems: number, cycle: string): Promis
                 PARTITION BY c.city_id, (c.state = 'published')
                 ORDER BY c.last_version NULLS FIRST, c.popularity DESC, c.id) AS rn
          FROM c
+     ), f AS (
+       SELECT r.*, ROW_NUMBER() OVER (
+                PARTITION BY (r.state = 'published'), (r.last_version IS NOT NULL), r.india
+                ORDER BY r.rn, r.city_id NULLS LAST, r.id) AS pos
+         FROM r
      )
-     SELECT id FROM r
-      ORDER BY (state = 'published'), (last_version IS NOT NULL), rn, city_id NULLS LAST, id
+     SELECT id FROM f
+      ORDER BY (state = 'published'), (last_version IS NOT NULL),
+               CASE WHEN india THEN pos::float8 ELSE pos * $3::float8 + 0.5 END,
+               india DESC, id
       LIMIT $1`,
-    [maxItems, collectHash]);
+    [maxItems, collectHash, indiaPerWave1]);
   return rows.map((r) => r.id);
 }
 

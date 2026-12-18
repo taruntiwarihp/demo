@@ -34,13 +34,25 @@ export interface EntityRow {
   lat: number | null; lon: number | null; wikidata_id: string | null; state: string;
   answer: string | null; city_name: string | null; city_lat: number | null; city_lon: number | null;
   neighbourhoods: string[]; state_name: string | null; country_name: string | null;
+  country_slug: string | null;
+}
+
+/**
+ * Wave 1 (owner brief 2026-12-18): outside India, facts come from research
+ * text (Wikipedia, Wikivoyage) and Wikidata only, under the research policy.
+ * No official site is fetched there, neither a stored source nor the item's
+ * P856 website. India is unchanged. An entry with no country is India's (the
+ * seed's dishes carry only a state).
+ */
+export function officialFetchAllowed(countrySlug: string | null): boolean {
+  return countrySlug == null || countrySlug === 'india';
 }
 
 export async function loadEntity(q: Q, id: number): Promise<EntityRow> {
   const [e] = await q<EntityRow>(
     `SELECT e.id, e.name, e.category, e.type_label, e.aliases, e.lat, e.lon, e.wikidata_id, e.state, e.answer,
             c.name AS city_name, c.lat AS city_lat, c.lon AS city_lon, COALESCE(c.neighbourhoods, '[]'::jsonb) AS neighbourhoods,
-            s.name AS state_name, co.name AS country_name
+            s.name AS state_name, co.name AS country_name, co.slug AS country_slug
        FROM entities e
        LEFT JOIN cities c ON c.id = e.city_id
        LEFT JOIN states s ON s.id = COALESCE(e.state_id, c.state_id)
@@ -160,7 +172,9 @@ export async function runCollect(ctx: StageCtx, job: JobRow): Promise<void> {
     if (d) docs.push(d);
   } catch (err) { errors.push(`wikivoyage: ${(err as Error).message}`); }
 
-  const official = await q<{ id: number; url: string; title: string; licence: string | null; tier: number }>(
+  const officialOk = officialFetchAllowed(e.country_slug);
+  if (!officialOk) errors.push(`official sites not fetched outside India (${e.country_slug}): research and Wikidata only`);
+  const official = !officialOk ? [] : await q<{ id: number; url: string; title: string; licence: string | null; tier: number }>(
     `SELECT s.id, s.url, s.title, s.license AS licence, s.tier FROM entity_sources es
        JOIN sources s ON s.id = es.source_id
       WHERE es.entity_id = $1 AND s.url IS NOT NULL AND s.url <> '' AND s.tier <= 2 AND s.status <> 'gone'
@@ -173,7 +187,7 @@ export async function runCollect(ctx: StageCtx, job: JobRow): Promise<void> {
   }
   // The item's own official website (Wikidata P856), once the item is known to be this place.
   const site = wd?.candidates.find((c) => c.key === 'official_website')?.value;
-  if (site && !official.some((s) => s.url === site)) {
+  if (officialOk && site && !official.some((s) => s.url === site)) {
     try {
       const host = new URL(site).hostname;
       docs.push(await fetchOfficial({ id: 0, url: site, title: `Official website — ${host}`, licence: 'Official', tier: 2 }, f));
