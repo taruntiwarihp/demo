@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { SiteFrame } from '@/components/SiteFrame';
 import { SmartImage } from '@/components/SmartImage';
 import { EntityCard, CityCard } from '@/components/cards';
+import { AskPanel } from '@/components/ask/AskPanel';
 import { SectionHeading, HeroBreadcrumbs, AnswerBox, EmptyState, PillLink } from '@/components/primitives';
 import { AdSlot } from '@/components/AdSlot';
 import { JsonLd, breadcrumbLd, cityLd } from '@/lib/structured-data';
@@ -111,6 +112,19 @@ export async function CityGuide({ city }: { city: CityRow }) {
             <AnswerBox>{city.intro}</AnswerBox>
           </div>
         )}
+
+        <div className="mb-12 flex max-w-[72ch] flex-wrap items-center gap-3">
+          <div className="w-full sm:w-auto">
+            <AskPanel
+              ctx={`c:${city.id}`}
+              subject={city.name}
+              suggestions={[`What to see in ${city.name}`, `Vegetarian food in ${city.name}`, `Best time to visit ${city.name}`, `Plan 2 days in ${city.name}`]}
+            />
+          </div>
+          <Link href={`/plan?d=${city.slug}`} className="text-[14px] font-medium text-ink-soft underline underline-offset-2 hover:text-accent-700">
+            Plan a trip to {city.name}
+          </Link>
+        </div>
 
         {city.countrySlug !== 'india' && <LocalBasics city={city} />}
 

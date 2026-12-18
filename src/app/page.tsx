@@ -89,6 +89,16 @@ export default async function HomePage() {
             <div className="mt-7">
               <HeroSearch />
             </div>
+            <p className="mt-4 text-[14px] text-canvas/80">
+              Or{' '}
+              <Link href="/ask" className="underline underline-offset-2 hover:text-canvas">
+                ask a question
+              </Link>{' '}
+              ·{' '}
+              <Link href="/plan" className="underline underline-offset-2 hover:text-canvas">
+                plan a trip
+              </Link>
+            </p>
           </div>
         </div>
       </section>

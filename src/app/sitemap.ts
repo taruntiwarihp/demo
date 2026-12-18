@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { getAllPublishedPaths, getIndexableCountries } from '@/lib/queries';
+import { getAllPublishedPaths, getIndexableCountries, getPublishedCorpus } from '@/lib/queries';
+import { indexableComparePairs } from '@/lib/compare';
 import { env } from '@/lib/env';
 import { routes, type Category } from '@/lib/routes';
 
@@ -15,12 +16,16 @@ import { routes, type Category } from '@/lib/routes';
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.NEXT_PUBLIC_SITE_URL;
-  const [{ cityRows, entityRows, themeRows, stateRows }, countryRows] = await Promise.all([
+  const [{ cityRows, entityRows, themeRows, stateRows }, countryRows, corpus] = await Promise.all([
     getAllPublishedPaths(),
     // Outside India a country page is listed only once it passes the §6 gate
     // (lib/country-publish.ts); until then it is noindex and absent here.
     getIndexableCountries(),
+    getPublishedCorpus(),
   ]);
+  // Phase 5: compare pages only when they pass the index rule (10+ rows of
+  // facts on both sides); /ask and /plan as plain entry pages.
+  const comparePairs = indexableComparePairs(corpus);
   const now = new Date();
 
   const abs = (p: string) => new URL(p, base).toString();
@@ -67,6 +72,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: e.updatedAt,
       changeFrequency: 'monthly' as const,
       priority: 0.7,
+    })),
+
+    { url: abs('/ask'), lastModified: now, changeFrequency: 'weekly' as const, priority: 0.5 },
+    { url: abs('/plan'), lastModified: now, changeFrequency: 'weekly' as const, priority: 0.5 },
+    ...comparePairs.map((slug) => ({
+      url: abs(`/compare/${slug}`),
+      lastModified: now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.5,
     })),
 
     ...themeRows.map((t) => ({

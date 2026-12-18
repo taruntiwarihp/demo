@@ -7,6 +7,7 @@ import { FactChipRow } from '@/components/FactChip';
 import { Gallery } from '@/components/Gallery';
 import { Faq } from '@/components/Faq';
 import { SourceList } from '@/components/SourceList';
+import { AskPanel } from '@/components/ask/AskPanel';
 import { RailCard } from '@/components/cards';
 import { SectionHeading, HeroBreadcrumbs, VerifiedBadge } from '@/components/primitives';
 import { AdSlot } from '@/components/AdSlot';
@@ -159,6 +160,11 @@ export async function EntityGuide({ entity }: { entity: EntityDetail }) {
 
         {/* ── sidebar ───────────────────────────────────────────────────── */}
         <aside className="flex flex-col gap-5 lg:sticky lg:top-[96px] lg:self-start">
+          <AskPanel
+            ctx={`e:${entity.id}`}
+            subject={entity.name}
+            suggestions={[`When is ${entity.name} open?`, `How long do I need at ${entity.name}?`, `What is near ${entity.name}?`]}
+          />
           <SourceList sources={entity.sources} />
           <ReportError path={routes.entity(entity.stateSlug, entity.citySlug, entity.category, entity.slug, entity.countrySlug)} entityId={entity.id} />
 

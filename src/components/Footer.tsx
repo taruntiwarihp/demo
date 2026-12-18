@@ -27,6 +27,9 @@ export function Footer() {
             <FooterLink href={routes.world()}>World</FooterLink>
             <FooterLink href={routes.themes()}>Themes</FooterLink>
             <FooterLink href="/search">Search</FooterLink>
+            <FooterLink href="/ask">Ask FactTrail</FooterLink>
+            <FooterLink href="/plan">Plan a trip</FooterLink>
+            <FooterLink href="/compare">Compare</FooterLink>
           </FooterCol>
 
           <FooterCol title="Trust">
