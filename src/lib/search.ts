@@ -3,8 +3,12 @@ import { db } from '@/db';
 import { cities, countries, entities, queryRoutes, searchLog, states } from '@/db/schema';
 import { isSmokeRequest } from '@/lib/client-ip';
 import { normaliseQuery } from '@/lib/format';
+import {
+  CATEGORY_WORDS, matchCategory, matchCity, matchEntity, parseModifiers,
+  type GazCity, type GazEntity, type Gazetteer,
+} from '@/lib/search-match';
 import { placeRemainder } from '@/lib/place-words';
-import { CATEGORIES, routes, type Category } from '@/lib/routes';
+import { routes, type Category } from '@/lib/routes';
 
 /* ===========================================================================
    Four-stage query resolver.
@@ -17,6 +21,8 @@ import { CATEGORIES, routes, type Category } from '@/lib/routes';
    The critical product rule sits at the end: an unresolved query never lands
    on an empty page. It degrades to the nearest useful surface and says so.
    =========================================================================== */
+
+export type { GazCity, GazEntity, Gazetteer };
 
 export interface ResolvedIntent {
   placeId: number | null;
@@ -54,36 +60,6 @@ export interface SuggestResponse {
   places: Suggestion[];
   categories: Suggestion[];
   entities: Suggestion[];
-}
-
-/* ── gazetteer ───────────────────────────────────────────────────────────── */
-
-interface GazCity {
-  id: number;
-  slug: string;
-  name: string;
-  stateSlug: string;
-  countrySlug: string;
-  aliases: string[];
-  neighbourhoods: string[];
-}
-
-interface GazEntity {
-  id: number;
-  slug: string;
-  name: string;
-  aliases: string[];
-  category: Category;
-  citySlug: string;
-  stateSlug: string;
-  countrySlug: string;
-  popularity: number;
-}
-
-interface Gazetteer {
-  cities: GazCity[];
-  entities: GazEntity[];
-  builtAt: number;
 }
 
 /**
@@ -148,111 +124,6 @@ async function gazetteer(): Promise<Gazetteer> {
 
 export function invalidateGazetteer(): void {
   globalForGaz.__wgGaz = undefined;
-}
-
-/** Category lexicon. The words people actually type, not the labels we print. */
-const CATEGORY_WORDS: Record<Category, string[]> = {
-  food: [
-    'food', 'eat', 'eating', 'restaurant', 'restaurants', 'street food', 'streetfood',
-    'cafe', 'cafes', 'dish', 'dishes', 'thali', 'breakfast', 'dinner', 'lunch',
-    'kachori', 'lassi', 'chai', 'sweets', 'veg', 'vegetarian', 'cheap food', 'snacks',
-    'biryani', 'dosa', 'chaat', 'where to eat', 'best food',
-  ],
-  places: [
-    'places', 'place', 'visit', 'see', 'sightseeing', 'things to do', 'attractions',
-    'fort', 'forts', 'monument', 'monuments', 'bazaar', 'market', 'markets', 'temple',
-    'temples', 'palace', 'tourist', 'museum', 'lake', 'stepwell', 'sights',
-  ],
-  culture: [
-    'culture', 'festival', 'festivals', 'tradition', 'traditions', 'craft', 'crafts',
-    'art', 'music', 'dance', 'heritage', 'customs', 'ritual',
-  ],
-  experiences: [
-    'experience', 'experiences', 'activity', 'activities', 'tour', 'walk', 'walks',
-    'workshop', 'trek', 'safari', 'boat', 'cruise', 'ride', 'things to do with kids',
-  ],
-};
-
-/**
- * Modifier parsing. Deliberately conservative: a number that is not clearly a
- * price or a duration is ignored rather than guessed, because a wrong filter
- * silently hides results and reads as "you have nothing".
- */
-function parseModifiers(q: string): ResolvedIntent['filters'] {
-  const filters: ResolvedIntent['filters'] = {};
-
-  const price = q.match(/(?:under|below|less than|upto|up to|within)\s*₹?\s*(\d{2,5})/);
-  if (price?.[1]) filters.priceMax = Number(price[1]);
-  else if (/\bcheap\b|\bbudget\b|\baffordable\b/.test(q)) filters.priceMax = 300;
-
-  const dur = q.match(/(?:under|below|less than|within)\s*(\d{1,3})\s*(?:min|minutes|mins)/);
-  if (dur?.[1]) filters.durationMax = Number(dur[1]);
-  else if (/\bquick\b|\bshort visit\b/.test(q)) filters.durationMax = 60;
-
-  if (/\bstreet food\b/.test(q)) filters.typeKey = 'street_food';
-  else if (/\bcafe|coffee\b/.test(q)) filters.typeKey = 'cafe';
-
-  return filters;
-}
-
-function matchCategory(q: string): Category | null {
-  let best: { cat: Category; len: number } | null = null;
-  for (const cat of CATEGORIES) {
-    for (const word of CATEGORY_WORDS[cat]) {
-      // Whole-word/phrase containment. Longest match wins so "street food"
-      // beats "food" and "things to do with kids" beats "things to do".
-      const re = new RegExp(`(?:^|\\s)${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`);
-      if (re.test(q) && (!best || word.length > best.len)) best = { cat, len: word.length };
-    }
-  }
-  return best?.cat ?? null;
-}
-
-/**
- * Whole-phrase entity match.
- *
- * Requires the entity name (or an alias) to appear as a complete phrase, and
- * to be at least two tokens or ten characters — otherwise a one-word name like
- * "Lassiwala" would hijack any query containing it, and short names collide
- * with ordinary vocabulary. Longest match wins.
- */
-function matchEntity(q: string, gaz: Gazetteer): GazEntity | null {
-  let best: { entity: GazEntity; len: number } | null = null;
-
-  for (const e of gaz.entities) {
-    for (const candidate of [e.name, ...e.aliases]) {
-      const norm = normaliseQuery(candidate);
-      if (!norm) continue;
-      if (norm.length < 10 && !norm.includes(' ')) continue;
-
-      const re = new RegExp(`(?:^|\\s)${norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`);
-      if (!re.test(q)) continue;
-
-      // Tie-break on popularity so two entities sharing a name resolve to the
-      // one people actually mean.
-      if (!best || norm.length > best.len || (norm.length === best.len && e.popularity > best.entity.popularity)) {
-        best = { entity: e, len: norm.length };
-      }
-    }
-  }
-
-  return best?.entity ?? null;
-}
-
-function matchCity(q: string, gaz: Gazetteer): GazCity | null {
-  let best: { city: GazCity; len: number } | null = null;
-  for (const city of gaz.cities) {
-    const needles = [city.name.toLowerCase(), ...city.aliases.map((a) => a.toLowerCase())];
-    // Neighbourhoods resolve to their city: "bandra" -> Mumbai.
-    const hoods = city.neighbourhoods.map((h) => h.toLowerCase());
-    for (const n of [...needles, ...hoods]) {
-      const norm = normaliseQuery(n);
-      if (!norm) continue;
-      const re = new RegExp(`(?:^|\\s)${norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`);
-      if (re.test(q) && (!best || norm.length > best.len)) best = { city, len: norm.length };
-    }
-  }
-  return best?.city ?? null;
 }
 
 /* ── the resolver ────────────────────────────────────────────────────────── */
@@ -785,4 +656,38 @@ export async function suggest(raw: string): Promise<SuggestResponse> {
       kind: 'entity' as const,
     })),
   };
+}
+
+/* ── Ask FactTrail: a place FactTrail has no guide for (Phase 5) ────────────
+   The world gazetteer stage, reused by Ask when a question names no covered
+   place: "things to do in kochi" -> Kochi's place card plus the nearest
+   covered cities. Exact names only (no codes, no fuzzy), and only rows that
+   are NOT published, so a covered city can never be reported as uncovered. */
+
+export async function lookupUncoveredPlace(text: string): Promise<{ name: string; href: string; lat: number | null; lon: number | null } | null> {
+  const q = normaliseQuery(text);
+  if (q.length < 3 || q.split(' ').length > 4) return null;
+  try {
+    const rows = await db.execute<WorldRow & { name: string; lat: number | null; lon: number | null; covered: boolean }>(sql`
+      SELECT g.place_type, c.id AS city_id, c.slug AS city_slug, c.state::text AS city_state,
+             s.slug AS region_slug, co.slug AS country_slug,
+             COALESCE(c.name, s.name, co.name) AS name, c.lat, c.lon,
+             CASE g.place_type WHEN 'city' THEN c.state = 'published'
+                               WHEN 'region' THEN s.state = 'published'
+                               ELSE EXISTS (SELECT 1 FROM states ps WHERE ps.country_id = co.id AND ps.state = 'published') END AS covered
+        FROM geo_names g
+        LEFT JOIN cities c ON g.place_type = 'city' AND c.id = g.place_id
+        LEFT JOIN states s ON s.id = CASE g.place_type WHEN 'city' THEN c.state_id
+                                                       WHEN 'region' THEN g.place_id END
+        JOIN countries co ON co.id = CASE g.place_type WHEN 'country' THEN g.place_id
+                                                       ELSE s.country_id END
+       WHERE g.name_norm = ${q} AND g.name_kind <= 1
+       ORDER BY g.score DESC
+       LIMIT 1`);
+    const r = rows.rows[0];
+    if (!r || r.covered) return null;
+    return { name: r.name, href: worldDestination(r, null).destination, lat: r.lat, lon: r.lon };
+  } catch (err) {
+    return worldUnavailable(err);
+  }
 }

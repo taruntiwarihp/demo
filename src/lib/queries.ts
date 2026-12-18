@@ -2,9 +2,9 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, ne, or, sql } from 'drizzle
 import { db } from '@/db';
 import {
   cities, contentBlocks, countries, entities, entityImages, entityRelations,
-  entitySources, entityThemes, facts, faqs, images, sources, states, themes,
+  entitySources, entityThemes, facts, factSources, faqs, images, sources, states, themes,
 } from '@/db/schema';
-import type { Category } from '@/lib/routes';
+import { isCategory, routes, type Category } from '@/lib/routes';
 import { FACT_TYPES, type FactTypeKey } from '@/lib/facts';
 import { distanceMetres } from '@/lib/format';
 import { countryGate } from '@/lib/country-publish';
@@ -1092,4 +1092,167 @@ export async function getCityStub(countrySlug: string, regionSlug: string, cityS
     row.featureCode === 'PPLC' ? Promise.resolve(null) : capitalOf(row.country.id),
   ]);
   return { city: row, others, near, capital };
+}
+
+/* ── Phase 5: the published corpus (Ask, Compare, Plan, MCP) ───────────────
+   One snapshot of everything the public site may say: published cities in
+   published regions, published entities under them, live facts only (rule 2
+   and the §9.2 low-confidence rule), and the sources behind each fact. Held
+   in memory for five minutes like the search gazetteer; the Phase 5 modules
+   (lib/ask, lib/compare, lib/planner, lib/mcp) are pure functions over it.
+   At launch scale this is ~30 entities; at a few thousand it is still a few MB.
+   Every pure consumer re-checks expiry against its own clock (liveFacts). */
+
+const CORPUS_TTL_MS = 5 * 60 * 1000;
+const corpusCache = globalThis as unknown as { __ftCorpus?: import('@/lib/ask/types').Corpus };
+
+export async function getPublishedCorpus(): Promise<import('@/lib/ask/types').Corpus> {
+  const hit = corpusCache.__ftCorpus;
+  if (hit && Date.now() - hit.builtAt < CORPUS_TTL_MS) return hit;
+
+  const [cityRows, regionRows] = await Promise.all([
+    db
+      .select({
+        id: cities.id, slug: cities.slug, name: cities.name, aliases: cities.aliases,
+        neighbourhoods: cities.neighbourhoods, lat: cities.lat, lon: cities.lon,
+        bestMonths: cities.bestMonths, blurb: cities.blurb,
+        regionSlug: states.slug, regionName: states.name, bestSeason: states.bestSeason,
+        regionPublished: sql<boolean>`${states.state} = ${PUBLISHED}`,
+        countrySlug: countries.slug, countryName: countries.name,
+      })
+      .from(cities)
+      .innerJoin(states, eq(states.id, cities.stateId))
+      .innerJoin(countries, eq(countries.id, states.countryId))
+      .where(eq(cities.state, 'published'))
+      .orderBy(desc(cities.sortWeight), asc(cities.name)),
+    db
+      .select({ slug: states.slug, name: states.name, bestSeason: states.bestSeason, countrySlug: countries.slug })
+      .from(states)
+      .innerJoin(countries, eq(countries.id, states.countryId))
+      .where(eq(states.state, 'published'))
+      .orderBy(desc(states.sortWeight), asc(states.name)),
+  ]);
+
+  const cityIds = cityRows.map((c) => c.id);
+  const entityRows = cityIds.length
+    ? await db
+        .select({
+          id: entities.id, name: entities.name, slug: entities.slug, aliases: entities.aliases,
+          category: entities.category, typeKey: entities.typeKey, typeLabel: entities.typeLabel,
+          blurb: entities.blurb, lat: entities.lat, lon: entities.lon, popularity: entities.popularity,
+          cityId: entities.cityId, lastVerifiedAt: entities.lastVerifiedAt,
+        })
+        .from(entities)
+        .where(and(eq(entities.state, 'published'), inArray(entities.cityId, cityIds)))
+        .orderBy(desc(entities.popularity), asc(entities.name))
+    : [];
+
+  const entityIds = entityRows.map((e) => e.id);
+  const [factMap, entSrcRows] = await Promise.all([
+    getFactsFor(entityIds),
+    entityIds.length
+      ? db
+          .select({ entityId: entitySources.entityId, sourceId: entitySources.sourceId, w: entitySources.sortWeight })
+          .from(entitySources)
+          .where(inArray(entitySources.entityId, entityIds))
+      : Promise.resolve([] as { entityId: number; sourceId: number; w: number }[]),
+  ]);
+  const factIds = [...factMap.values()].flat().map((f) => f.id);
+  const factSrcRows = factIds.length
+    ? await db
+        .select({ factId: factSources.factId, sourceId: factSources.sourceId })
+        .from(factSources)
+        .where(inArray(factSources.factId, factIds))
+    : [];
+
+  const sourceIds = [...new Set([...entSrcRows.map((r) => r.sourceId), ...factSrcRows.map((r) => r.sourceId)])];
+  const srcRows = sourceIds.length
+    ? await db
+        .select({ id: sources.id, title: sources.title, url: sources.url, publisher: sources.publisher, tier: sources.tier })
+        .from(sources)
+        .where(inArray(sources.id, sourceIds))
+    : [];
+  const srcById: Record<number, import('@/lib/ask/types').CSource> = {};
+  for (const s of srcRows) srcById[s.id] = s;
+  const byTier = (a: number, b: number) => (srcById[a]?.tier ?? 9) - (srcById[b]?.tier ?? 9);
+
+  const entSrc = new Map<number, { sourceId: number; w: number }[]>();
+  for (const r of entSrcRows) {
+    const list = entSrc.get(r.entityId) ?? [];
+    list.push(r);
+    entSrc.set(r.entityId, list);
+  }
+  const factSrc = new Map<number, number[]>();
+  for (const r of factSrcRows) factSrc.set(r.factId, [...(factSrc.get(r.factId) ?? []), r.sourceId]);
+
+  const cityById = new Map(cityRows.map((c) => [c.id, c]));
+  const corpus: import('@/lib/ask/types').Corpus = {
+    cities: cityRows.map((c) => ({
+      id: c.id, slug: c.slug, name: c.name, aliases: c.aliases, neighbourhoods: c.neighbourhoods,
+      regionSlug: c.regionSlug, regionName: c.regionName, countrySlug: c.countrySlug, countryName: c.countryName,
+      lat: c.lat, lon: c.lon, bestMonths: c.bestMonths, bestSeason: c.regionPublished ? c.bestSeason : null,
+      blurb: c.blurb,
+      path: routes.city(c.regionSlug, c.slug, c.countrySlug),
+      regionPath: routes.state(c.regionSlug, c.countrySlug),
+    })),
+    regions: regionRows.map((r) => ({ ...r, path: routes.state(r.slug, r.countrySlug) })),
+    entities: entityRows
+      .filter((e) => e.cityId != null && cityById.has(e.cityId) && isCategory(e.category))
+      .map((e) => {
+        const city = cityById.get(e.cityId!)!;
+        const own = (entSrc.get(e.id) ?? []).sort((a, b) => a.w - b.w).map((r) => r.sourceId).sort(byTier);
+        return {
+          id: e.id, name: e.name, slug: e.slug, aliases: e.aliases, category: e.category as Category,
+          typeKey: e.typeKey, typeLabel: e.typeLabel, blurb: e.blurb, lat: e.lat, lon: e.lon,
+          popularity: e.popularity, cityId: e.cityId!, lastVerifiedAt: e.lastVerifiedAt,
+          path: routes.entity(city.regionSlug, city.slug, e.category as Category, e.slug, city.countrySlug),
+          sourceIds: own,
+          facts: (factMap.get(e.id) ?? []).map((f) => ({
+            id: f.id, entityId: e.id, type: f.type, key: f.key, value: f.value, numericValue: f.numericValue,
+            verifiedAt: f.verifiedAt, expiresAt: f.expiresAt,
+            sourceIds: (factSrc.get(f.id) ?? own).slice().sort(byTier),
+          })),
+        };
+      }),
+    sources: srcById,
+    builtAt: Date.now(),
+  };
+  corpusCache.__ftCorpus = corpus;
+  return corpus;
+}
+
+/** Cards for given entity ids, in the order given (Ask answers, compare headers). */
+export async function getEntityCardsByIds(ids: number[]): Promise<EntityCard[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select({
+      id: entities.id, name: entities.name, slug: entities.slug, category: entities.category,
+      typeKey: entities.typeKey, typeLabel: entities.typeLabel, blurb: entities.blurb,
+      lastVerifiedAt: entities.lastVerifiedAt, citySlug: cities.slug, cityName: cities.name,
+      stateSlug: states.slug, countrySlug: countries.slug,
+      sourceCount: sql<number>`(
+        SELECT COUNT(*)::int FROM ${entitySources} WHERE ${entitySources.entityId} = ${entities.id}
+      )`,
+    })
+    .from(entities)
+    .innerJoin(cities, eq(cities.id, entities.cityId))
+    .innerJoin(states, eq(states.id, cities.stateId))
+    .innerJoin(countries, eq(countries.id, states.countryId))
+    .where(and(inArray(entities.id, ids), eq(entities.state, 'published'), eq(cities.state, 'published')));
+  const [factMap, imageMap] = await Promise.all([getFactsFor(ids), getCardImagesFor(ids)]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((r): r is NonNullable<typeof r> => !!r)
+    .map((r) => ({
+      ...r,
+      category: r.category as Category,
+      facts: (factMap.get(r.id) ?? []).slice(0, 3),
+      image: imageMap.get(r.id) ?? null,
+    }));
+}
+
+/** Hero images for cities (compare headers). */
+export async function getCityHeroes(cityIds: number[]): Promise<Map<number, ImageRef>> {
+  return cityHeroes(cityIds);
 }

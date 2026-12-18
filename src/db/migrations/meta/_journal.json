@@ -29,6 +29,13 @@
       "when": 1797531061192,
       "tag": "0003_content_pipeline",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797596781341,
+      "tag": "0004_ask_log",
+      "breakpoints": true
     }
   ]
 }

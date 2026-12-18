@@ -467,6 +467,25 @@ export const errorReports = pgTable('error_reports', {
   index('error_reports_ip_idx').on(t.ipHash, t.createdAt),
 ]);
 
+/* ───────────────────────── Ask FactTrail log (Phase 5) ─────────────────────────
+   One row per answered question: what was asked, how the rule parser read it,
+   which facts the answer used and how long it took. No IP, no cookie, no user
+   id: nothing here identifies a person. Smoke requests (cookie ft_smoke=1) are
+   not logged. `source` is page | panel | mcp. */
+
+export const askLog = pgTable('ask_log', {
+  id: serial('id').primaryKey(),
+  question: varchar('question', { length: 300 }).notNull(),
+  qNorm: varchar('q_norm', { length: 300 }).notNull(),
+  kind: varchar('kind', { length: 24 }).notNull(),
+  intent: jsonb('intent').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  factIds: jsonb('fact_ids').$type<number[]>().notNull().default(sql`'[]'::jsonb`),
+  coverage: boolean('coverage').notNull().default(false),
+  latencyMs: integer('latency_ms'),
+  source: varchar('source', { length: 12 }).notNull().default('page'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('ask_log_created_idx').on(t.createdAt), index('ask_log_kind_idx').on(t.kind, t.createdAt)]);
+
 /* ───────────────────────── content pipeline ───────────────────────── */
 
 export * from './schema-pipeline';
