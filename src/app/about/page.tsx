@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { SiteFrame } from '@/components/SiteFrame';
-import { SectionHeading, Breadcrumbs, AnswerBox } from '@/components/primitives';
+import { SectionHeading, Breadcrumbs, AnswerBox, Step } from '@/components/primitives';
 import { FACT_TYPES, TRAVEL_FACT_TYPES, ttlLabel, type TravelFactTypeKey } from '@/lib/facts';
 import { countVerifiedFacts } from '@/lib/queries';
 import { numberFmt } from '@/lib/format';
@@ -20,13 +20,14 @@ export default async function AboutPage() {
 
   return (
     <SiteFrame verifiedCount={verifiedCount}>
-      <section className="border-b border-line bg-accent-50/50">
+      <section className="border-b border-line">
         <div className="wg-shell py-10 md:py-16">
-          <Breadcrumbs items={[{ label: 'How we verify' }]} />
-          <h1 className="mt-5 font-display text-[36px] font-semibold tracking-[-0.02em] md:text-[48px]">
-            How we verify
+          <Breadcrumbs items={[{ label: 'How we check facts' }]} />
+          <p className="wg-kicker mt-6">Trust</p>
+          <h1 className="mt-2 font-display text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] md:text-[52px]">
+            How we check facts
           </h1>
-          <div className="mt-6 max-w-[70ch]">
+          <div className="mt-7 max-w-[70ch]">
             <AnswerBox eyebrow="In short">
               Every factual claim on this site is stored separately from the prose around it, with
               the source it came from, the date it was checked and the date it stops being
@@ -39,6 +40,21 @@ export default async function AboutPage() {
       </section>
 
       <div className="wg-shell py-12 md:py-16">
+        <section className="mb-16">
+          <SectionHeading title="Three rules" />
+          <ol className="grid gap-6 md:grid-cols-3 md:gap-8">
+            <Step n={1} title="Every fact has a source">
+              Each fact links to where it came from, and official sources come first.
+            </Step>
+            <Step n={2} title="Every fact has a date">
+              Each fact shows when we checked it and when it runs out.
+            </Step>
+            <Step n={3} title="Old facts come down">
+              An expired fact leaves the page and goes back to an editor.
+            </Step>
+          </ol>
+        </section>
+
         <section className="mb-14">
           <SectionHeading title="Facts expire on a schedule" />
           <p className="wg-prose mb-7">

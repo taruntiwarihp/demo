@@ -16,7 +16,7 @@ export default function SavedPage() {
     <SiteFrame>
       <section className="wg-shell py-10 md:py-16">
         <Breadcrumbs items={[{ label: 'Saved' }]} />
-        <h1 className="mb-8 mt-5 font-display text-[36px] font-semibold tracking-[-0.02em] md:text-[48px]">
+        <h1 className="mb-8 mt-6 font-display text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] md:text-[52px]">
           Saved
         </h1>
         <SavedList />
