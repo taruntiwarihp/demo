@@ -2,10 +2,12 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { SiteFrame } from '@/components/SiteFrame';
 import { CityCard } from '@/components/cards';
-import { SectionHeading, Breadcrumbs } from '@/components/primitives';
+import { SectionHeading, Breadcrumbs, ButtonLink } from '@/components/primitives';
+import { GuideHero, StatStrip } from '@/components/guide/GuideHero';
+import { WorldMap, type MapPoint } from '@/components/map/WorldMap';
 import { AdSlot } from '@/components/AdSlot';
 import { JsonLd, breadcrumbLd, itemListLd } from '@/lib/structured-data';
-import { countVerifiedFacts, getCities, getPublishedStates, getThemes } from '@/lib/queries';
+import { countVerifiedFacts, getCities, getCoveredCities, getPublishedStates, getThemes } from '@/lib/queries';
 import { routes } from '@/lib/routes';
 import { pluralise } from '@/lib/format';
 
@@ -19,14 +21,31 @@ export const metadata: Metadata = {
 export const revalidate = 3600;
 
 export default async function IndiaPage() {
-  const [states, cities, themes, verifiedCount] = await Promise.all([
+  const [states, cities, themes, verifiedCount, covered] = await Promise.all([
     getPublishedStates(),
     getCities({ limit: 100 }),
     getThemes(),
     countVerifiedFacts(),
+    getCoveredCities(),
   ]);
 
-  const byState = new Map(states.map((s) => [s.slug, cities.filter((c) => c.stateSlug === s.slug)]));
+  const liveStates = states.filter((s) => cities.some((c) => c.stateSlug === s.slug));
+  const lead = cities.find((c) => c.image) ?? null;
+  const entries = cities.reduce(
+    (n, c) => n + c.counts.places + c.counts.food + c.counts.culture + c.counts.experiences,
+    0,
+  );
+  const stateName = new Map(states.map((s) => [s.slug, s.name]));
+  const points: MapPoint[] = covered
+    .filter((c) => c.countrySlug === 'india')
+    .map((c) => ({
+      name: c.name,
+      sub: `${stateName.get(c.regionSlug) ?? c.regionLabel}, India`,
+      href: routes.city(c.regionSlug, c.citySlug),
+      lat: c.lat,
+      lon: c.lon,
+      kind: 'covered' as const,
+    }));
 
   return (
     <SiteFrame accent="brand" verifiedCount={verifiedCount}>
@@ -37,70 +56,127 @@ export default async function IndiaPage() {
         ]}
       />
 
-      <section className="border-b border-line bg-accent-50/50">
-        <div className="wg-shell py-10 md:py-16">
-          <Breadcrumbs items={[{ label: 'India' }]} />
-          <h1 className="mt-5 font-display text-[36px] font-semibold tracking-[-0.02em] md:text-[48px]">
-            India, city by city
-          </h1>
-          <p className="mt-4 max-w-[62ch] text-[16px] leading-relaxed text-ink-soft md:text-[18px]">
-            We publish a city only once its core places and food carry sources and dates. That is
-            slower than a directory and it is the whole point —{' '}
-            {pluralise(cities.length, 'city', 'cities')} live across{' '}
-            {pluralise(states.length, 'state')}, with the rest in research.
-          </p>
-        </div>
-      </section>
+      {lead ? (
+        <GuideHero
+          crumbs={[{ label: 'India' }]}
+          kind="Country · Asia"
+          title="India, city by city"
+          image={lead.image}
+          imageOf={lead.name}
+          lead="Forts, temples, beaches and street food. Every fact on these pages has a source and a check date."
+        />
+      ) : (
+        <section className="border-b border-line">
+          <div className="wg-shell py-10 md:py-16">
+            <Breadcrumbs items={[{ label: 'India' }]} />
+            <h1 className="mt-6 font-display text-[36px] font-semibold tracking-[-0.025em] md:text-[52px]">
+              India, city by city
+            </h1>
+          </div>
+        </section>
+      )}
+
+      <StatStrip
+        items={[
+          { value: cities.length, label: cities.length === 1 ? 'City guide' : 'City guides' },
+          { value: liveStates.length, label: liveStates.length === 1 ? 'State' : 'States' },
+          { value: entries, label: 'Places, dishes and more' },
+          { value: verifiedCount, label: 'Checked facts' },
+        ]}
+      />
 
       <div className="wg-shell py-12 md:py-16">
-        {states.map((state) => {
-          const stateCities = byState.get(state.slug) ?? [];
-          if (stateCities.length === 0) return null;
+        <section className="mb-16">
+          <SectionHeading
+            eyebrow="Start here"
+            size="lg"
+            title="Pick a city"
+            meta="We add a city only when its main places and food have sources. More are in research now."
+          />
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {cities.map((c, i) => (
+              <CityCard key={c.id} city={c} priority={i < 4} />
+            ))}
+          </div>
+        </section>
 
-          return (
-            <section key={state.id} className="mb-14 md:mb-20">
-              <SectionHeading
-                title={
-                  <Link href={routes.state(state.slug)} className="hover:text-accent-700">
-                    {state.name}
-                  </Link>
-                }
-                meta={[state.bestSeason && `Best ${state.bestSeason.toLowerCase()}`, pluralise(stateCities.length, 'city', 'cities')]
-                  .filter(Boolean)
-                  .join(' · ')}
+        {points.length > 0 && (
+          <section className="mb-16" id="map">
+            <SectionHeading title="Our cities on the map" meta="Tap a pin to open the guide." />
+            <div className="overflow-hidden rounded-[var(--radius-card)] border border-line">
+              <WorldMap
+                points={points}
+                label="FactTrail city guides in India"
+                maxZoom={6}
+                className="h-[340px] sm:h-[460px]"
               />
-              {state.blurb && (
-                <p className="mb-7 max-w-[68ch] text-[15px] leading-relaxed text-ink-soft md:text-[17px]">
-                  {state.blurb}
-                </p>
-              )}
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {stateCities.map((c) => (
-                  <CityCard key={c.id} city={c} />
-                ))}
-              </div>
-            </section>
-          );
-        })}
+            </div>
+          </section>
+        )}
+
+        <section className="mb-16">
+          <SectionHeading title="By state" meta={pluralise(liveStates.length, 'state')} />
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {liveStates.map((s) => {
+              const stateCities = cities.filter((c) => c.stateSlug === s.slug);
+              return (
+                <li key={s.id}>
+                  <Link
+                    href={routes.state(s.slug)}
+                    className="wg-card wg-card-hover flex h-full flex-col gap-2 p-5 md:p-6"
+                  >
+                    <span className="font-display text-[21px] font-semibold leading-tight tracking-[-0.015em]">
+                      {s.name}
+                    </span>
+                    {s.bestSeason && (
+                      <span className="text-[13px] font-medium text-accent-700">
+                        Best {s.bestSeason.toLowerCase()}
+                      </span>
+                    )}
+                    {s.blurb && (
+                      <span className="line-clamp-3 text-[14px] leading-relaxed text-ink-soft">{s.blurb}</span>
+                    )}
+                    <span className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3 text-[13px]">
+                      <span className="truncate text-ink-soft">{stateCities.map((c) => c.name).join(' · ')}</span>
+                      <span aria-hidden className="font-semibold text-accent-700">
+                        →
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
         <AdSlot name="in-article" />
 
-        <section>
-          <SectionHeading title="Or start from a theme" />
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {themes.map((t) => (
+        <section className="mb-4">
+          <SectionHeading
+            title="Or start from a theme"
+            action={
+              <ButtonLink href={routes.themes()} variant="secondary" arrow>
+                All themes
+              </ButtonLink>
+            }
+          />
+          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {themes.slice(0, 8).map((t) => (
               <li key={t.id}>
                 <Link
                   href={routes.theme(t.slug)}
-                  className="wg-card wg-card-hover flex h-full items-start gap-3 p-5"
+                  data-accent={t.accent}
+                  className="wg-card wg-card-hover flex h-full items-center gap-3 p-4"
                 >
-                  <span aria-hidden className="text-[22px] leading-none">
+                  <span
+                    aria-hidden
+                    className="grid size-10 flex-none place-items-center rounded-[var(--radius-inner)] bg-accent-50 text-[20px] leading-none"
+                  >
                     {t.emoji}
                   </span>
-                  <span>
-                    <span className="block font-display text-[18px] font-semibold">{t.name}</span>
-                    {t.blurb && <span className="mt-1 block text-[13px] text-ink-soft">{t.blurb}</span>}
-                    <span className="mt-2 block text-[12px] text-muted">{pluralise(t.n, 'entry', 'entries')}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-display text-[16px] font-semibold">{t.name}</span>
+                    <span className="block text-[12px] text-ink-soft">{pluralise(t.n, 'place', 'places')}</span>
                   </span>
                 </Link>
               </li>

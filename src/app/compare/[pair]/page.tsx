@@ -62,25 +62,33 @@ export default async function ComparePage({ params }: Props) {
     <SiteFrame verifiedCount={verifiedCount}>
       <div className="wg-shell py-10 md:py-14">
         <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Compare', href: '/compare' }, { label: `${r.a.name} vs ${r.b.name}` }]} />
-        <h1 className="mt-5 font-display text-[32px] font-semibold tracking-[-0.02em] md:text-[44px]">
+        <p className="wg-kicker mt-6">{r.kind === 'city' ? 'Compare cities' : 'Compare places'}</p>
+        <h1 className="mt-2 font-display text-[34px] font-semibold leading-[1.06] tracking-[-0.025em] md:text-[52px]">
           {r.a.name} vs {r.b.name}
         </h1>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 md:gap-6">
+        <div className="relative mt-7 grid grid-cols-2 gap-3 md:gap-5">
           {[r.a, r.b].map((s, i) => (
-            <Link key={s.path} href={s.path} className="wg-card wg-card-hover overflow-hidden">
-              <div className="relative aspect-[16/9] w-full">
+            <Link key={s.path} href={s.path} className="wg-card wg-card-hover group relative overflow-hidden">
+              <div className="wg-media relative aspect-[4/3] w-full md:aspect-[16/9]">
                 <SmartImage image={(images[i] as ImageRef | null) ?? null} alt={s.name} placeholderLabel={s.name} sizes="(max-width: 768px) 50vw, 600px" className="size-full" />
-              </div>
-              <div className="p-3 md:p-4">
-                <p className="font-display text-[18px] font-semibold md:text-[22px]">{s.name}</p>
-                <p className="text-[13px] text-muted">{s.sub}</p>
+                <div className="wg-scrim" aria-hidden />
+                <div className="absolute inset-x-0 bottom-0 p-3 md:p-5">
+                  <p className="font-display text-[19px] font-semibold leading-tight text-canvas md:text-[28px]">{s.name}</p>
+                  <p className="mt-0.5 text-[12.5px] text-canvas/85 md:text-[14px]">{s.sub}</p>
+                </div>
               </div>
             </Link>
           ))}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-4 border-canvas bg-ink font-display text-[14px] font-semibold italic text-canvas md:size-14 md:text-[17px]"
+          >
+            vs
+          </span>
         </div>
 
-        <section aria-label="Summary" className="mt-8 max-w-[72ch] rounded-[var(--radius-inner)] border border-accent-500/25 bg-accent-50/60 p-5 text-[17px] leading-[1.6]">
+        <section aria-label="Summary" className="mt-8 max-w-[72ch] rounded-[var(--radius-inner)] border border-line border-l-[3px] border-l-accent-500 bg-surface p-5 text-[17px] leading-[1.6] shadow-card md:p-6">
           {r.summary.map((s, i) => (
             <p key={i} className={i ? 'mt-1.5' : ''}>
               <SentenceText s={s} idp={idp} />
@@ -88,9 +96,9 @@ export default async function ComparePage({ params }: Props) {
           ))}
         </section>
 
-        <div className="mt-8 overflow-x-auto" role="region" aria-label="Comparison table" tabIndex={0}>
+        <div className="wg-card mt-8 overflow-x-auto px-4 pb-2 md:px-6" role="region" aria-label="Comparison table" tabIndex={0}>
           <table className="w-full min-w-[560px] border-collapse text-left text-[15px]">
-            <thead className="sticky top-0 z-10 bg-canvas">
+            <thead className="sticky top-0 z-10 bg-surface">
               <tr className="border-b border-line">
                 <th scope="col" className="wg-eyebrow w-[26%] py-3 pr-3 text-muted">
                   Detail
@@ -173,13 +181,13 @@ export default async function ComparePage({ params }: Props) {
         <div className="mt-10 flex flex-wrap gap-2">
           {r.kind === 'city'
             ? [r.a, r.b].map((s) => (
-                <Link key={s.slug} href={`/plan?d=${s.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 text-[15px] font-medium hover:border-accent-500">
-                  Plan a trip to {s.name} →
+                <Link key={s.slug} href={`/plan?d=${s.slug}`} className="wg-btn wg-btn-secondary">
+                  Plan a trip to {s.name} <span aria-hidden>→</span>
                 </Link>
               ))
             : [r.a, r.b].map((s) => (
-                <Link key={s.slug} href={askHref(`What is near ${s.name}?`)} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 text-[15px] font-medium hover:border-accent-500">
-                  What is near {s.name}? →
+                <Link key={s.slug} href={askHref(`What is near ${s.name}?`)} className="wg-btn wg-btn-secondary">
+                  What is near {s.name}? <span aria-hidden>→</span>
                 </Link>
               ))}
         </div>

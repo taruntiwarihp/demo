@@ -390,6 +390,27 @@
     background: var(--color-sunk);
   }
 
+  /* Text inputs and selects on tool pages (Ask, Compare, Plan). 48px tall. */
+  .wg-field {
+    min-height: 48px;
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius-chip, 10px);
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-surface);
+    padding-inline: 16px;
+    font-size: 16px;
+    color: var(--color-ink);
+    outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .wg-field:focus,
+  .wg-field:focus-visible {
+    border-color: var(--accent-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 25%, transparent);
+  }
+
   /* Small uppercase label with the accent colour, above a section title. */
   .wg-kicker {
     font-size: 12px;

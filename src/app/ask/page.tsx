@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { SiteFrame } from '@/components/SiteFrame';
 import { EntityCard } from '@/components/cards';
-import { Breadcrumbs } from '@/components/primitives';
+import { ToolHeader } from '@/components/ToolHeader';
 import { ReportError } from '@/components/ReportError';
 import { AnswerView, askHref } from '@/components/ask/AnswerView';
 import { MiniMap } from '@/components/map/MiniMap';
@@ -49,12 +49,13 @@ export default async function AskPage({ searchParams }: Props) {
 
   return (
     <SiteFrame verifiedCount={verifiedCount}>
-      <div className="mx-auto w-full max-w-[760px] px-5 py-10 md:py-14">
-        <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Ask FactTrail' }]} />
-        <h1 className="mt-5 font-display text-[34px] font-semibold tracking-[-0.02em] md:text-[44px]">Ask FactTrail</h1>
-        <p className="mt-2 text-[16px] text-ink-soft">Answers come only from checked facts, each with its source. No guesses.</p>
-
-        <form action="/ask" method="get" className="mt-6 flex gap-2" role="search">
+      <ToolHeader
+        crumb="Ask FactTrail"
+        kicker="Ask"
+        title="Ask FactTrail"
+        lead="Ask about a place, a dish or a city. Answers come only from checked facts, each with its source. No guesses."
+      >
+        <form action="/ask" method="get" className="flex flex-col gap-2 sm:flex-row" role="search">
           <label htmlFor="ask-q" className="sr-only">
             Your question
           </label>
@@ -65,22 +66,24 @@ export default async function AskPage({ searchParams }: Props) {
             maxLength={300}
             required
             placeholder="When is Amer Fort open?"
-            className="min-h-12 min-w-0 flex-1 rounded-full border border-line bg-surface px-5 text-[16px] outline-none focus:border-accent-500"
+            className="wg-field flex-1"
           />
           {rawCtx && <input type="hidden" name="ctx" value={rawCtx} />}
-          <button type="submit" className="min-h-12 rounded-full bg-accent-500 px-6 text-[16px] font-semibold text-ink">
+          <button type="submit" className="wg-btn wg-btn-accent min-h-12 px-7 text-[16px]">
             Ask
           </button>
         </form>
+      </ToolHeader>
 
+      <div className="mx-auto w-full max-w-[760px] px-5 py-10 md:py-12">
         {limited && (
-          <p role="status" className="mt-8 rounded-[var(--radius-inner)] border border-line bg-sunk p-5 text-[16px]">
+          <p role="status" className="mb-8 rounded-[var(--radius-inner)] border border-line bg-sunk p-5 text-[16px]">
             That is a lot of questions in one minute. Wait a moment, then ask again.
           </p>
         )}
 
         {answer && (
-          <section aria-label="Answer" className="mt-8">
+          <section aria-label="Answer">
             <h2 className="sr-only">Answer</h2>
             <AnswerView answer={answer} idp="a-" ctx={rawCtx} />
             {answer.pins.length > 0 && (
@@ -105,22 +108,28 @@ export default async function AskPage({ searchParams }: Props) {
 
         {!q && (
           <>
-            <section className="mt-10" aria-labelledby="try-heading">
-              <h2 id="try-heading" className="font-display text-[22px] font-semibold">
+            <section aria-labelledby="try-heading">
+              <h2 id="try-heading" className="font-display text-[24px] font-semibold tracking-[-0.02em]">
                 Try one of these
               </h2>
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                 {starterQuestions(corpus).map((s) => (
                   <li key={s}>
-                    <Link href={askHref(s)} className="wg-card wg-card-hover flex min-h-16 items-center p-4 text-[16px] font-medium">
-                      {s}
+                    <Link
+                      href={askHref(s)}
+                      className="wg-card wg-card-hover flex min-h-16 items-center justify-between gap-3 p-4 text-[16px] font-medium"
+                    >
+                      <span>{s}</span>
+                      <span aria-hidden className="flex-none text-accent-700">
+                        →
+                      </span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </section>
-            <section className="mt-12" aria-labelledby="cover-heading">
-              <h2 id="cover-heading" className="font-display text-[22px] font-semibold">
+            <section className="mt-12 rounded-[var(--radius-card)] border border-line bg-sunk/60 p-5 md:p-7" aria-labelledby="cover-heading">
+              <h2 id="cover-heading" className="font-display text-[22px] font-semibold tracking-[-0.015em]">
                 What FactTrail can answer
               </h2>
               <div className="mt-3 flex flex-col gap-2 text-[16px] leading-relaxed">
@@ -134,7 +143,7 @@ export default async function AskPage({ searchParams }: Props) {
               <ul className="mt-4 flex flex-wrap gap-2">
                 {cov.links.map((l) => (
                   <li key={l.href}>
-                    <Link href={l.href} className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-4 text-[14px] font-medium hover:border-accent-500">
+                    <Link href={l.href} className="wg-chip min-h-10 px-4 text-[14px] font-medium hover:border-accent-500">
                       {l.label}
                     </Link>
                   </li>

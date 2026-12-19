@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { SiteFrame } from '@/components/SiteFrame';
-import { Breadcrumbs } from '@/components/primitives';
+import { ToolHeader } from '@/components/ToolHeader';
 import { countVerifiedFacts, getPublishedCorpus } from '@/lib/queries';
 import { pairSlug, suggestedPairs } from '@/lib/compare';
 
@@ -49,48 +49,53 @@ export default async function ComparePicker({ searchParams }: Props) {
 
   return (
     <SiteFrame verifiedCount={verifiedCount}>
-      <div className="mx-auto w-full max-w-[760px] px-5 py-10 md:py-14">
-        <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Compare' }]} />
-        <h1 className="mt-5 font-display text-[34px] font-semibold tracking-[-0.02em] md:text-[44px]">Compare</h1>
-        <p className="mt-2 text-[16px] text-ink-soft">
-          Two cities, or two places of the same kind, side by side. Gaps say &quot;Not verified yet&quot;. FactTrail never picks a winner.
-        </p>
-
-        <form action="/compare" method="get" className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-end">
+      <ToolHeader
+        crumb="Compare"
+        kicker="Compare"
+        title="Compare"
+        lead={<>Two cities, or two places of the same kind, side by side. Gaps say &quot;Not verified yet&quot;. FactTrail never picks a winner.</>}
+      >
+        <form action="/compare" method="get" className="grid gap-3 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-end">
           <label className="flex flex-col gap-1.5 text-[14px] font-medium">
             First
-            <select name="a" required defaultValue="" className="min-h-12 rounded-full border border-line bg-surface px-4 text-[16px]">
+            <select name="a" required defaultValue="" className="wg-field">
               <option value="" disabled>
                 Choose…
               </option>
               {options}
             </select>
           </label>
-          <span className="hidden pb-3 text-center text-muted sm:block">vs</span>
+          <span aria-hidden className="hidden pb-3.5 text-center font-display text-[15px] italic text-ink-soft sm:block">
+            vs
+          </span>
           <label className="flex flex-col gap-1.5 text-[14px] font-medium">
             Second
-            <select name="b" required defaultValue="" className="min-h-12 rounded-full border border-line bg-surface px-4 text-[16px]">
+            <select name="b" required defaultValue="" className="wg-field">
               <option value="" disabled>
                 Choose…
               </option>
               {options}
             </select>
           </label>
-          <button type="submit" className="min-h-12 rounded-full bg-accent-500 px-6 text-[16px] font-semibold text-ink">
+          <button type="submit" className="wg-btn wg-btn-accent min-h-12 px-7 text-[16px]">
             Compare
           </button>
         </form>
+      </ToolHeader>
 
+      <div className="mx-auto w-full max-w-[760px] px-5 py-10 md:py-12">
         {[{ title: 'Cities', list: cityPairs }, { title: 'Places of the same kind', list: entityPairs }].map((g) =>
           g.list.length ? (
-            <section key={g.title} className="mt-10">
-              <h2 className="font-display text-[22px] font-semibold">{g.title}</h2>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            <section key={g.title} className="mb-12">
+              <h2 className="font-display text-[24px] font-semibold tracking-[-0.02em]">{g.title}</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                 {g.list.map((p) => (
                   <li key={p.slug}>
-                    <Link href={`/compare/${p.slug}`} className="wg-card wg-card-hover flex min-h-14 items-center justify-between gap-3 p-4 text-[16px] font-medium">
-                      {p.label}
-                      <span className="text-[13px] font-normal text-muted">{p.factRows} shared</span>
+                    <Link href={`/compare/${p.slug}`} className="wg-card wg-card-hover flex min-h-16 items-center justify-between gap-3 p-4 text-[16px] font-semibold">
+                      <span>{p.label}</span>
+                      <span className="flex-none text-[13px] font-normal text-ink-soft">
+                        {p.factRows} shared facts <span aria-hidden className="ml-1 font-semibold text-accent-700">→</span>
+                      </span>
                     </Link>
                   </li>
                 ))}

@@ -105,7 +105,7 @@ export function CityCard({ city, priority = false }: { city: CityCardData; prior
               {pills.map(([cat, n]) => (
                 <li key={cat} className="flex items-center gap-1.5">
                   <CountDot category={cat} />
-                  {n} {cat}
+                  {n} {n === 1 && cat === 'places' ? 'place' : cat}
                 </li>
               ))}
             </ul>
