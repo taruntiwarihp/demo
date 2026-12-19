@@ -1,11 +1,14 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 export interface FaqItem {
   id: number;
   question: string;
   answer: string;
+  /** On a city page the questions come from its entries: which one, and its page. */
+  about?: { label: string; href: string };
 }
 
 /**
@@ -34,9 +37,12 @@ export function Faq({ items }: { items: FaqItem[] }) {
                 onClick={() => setOpen(isOpen ? null : item.id)}
                 aria-expanded={isOpen}
                 aria-controls={`faq-panel-${item.id}`}
-                className="flex w-full items-center gap-4 p-4 text-left md:p-5"
+                className="flex min-h-14 w-full items-center gap-4 p-4 text-left hover:bg-sunk/60 md:p-5"
               >
-                <span className="flex-1 text-[16px] font-semibold md:text-[17px]">{item.question}</span>
+                <span className="flex-1">
+                  {item.about && <span className="wg-eyebrow mb-1 block text-accent-700">{item.about.label}</span>}
+                  <span className="block text-[16px] font-semibold md:text-[17px]">{item.question}</span>
+                </span>
                 <span
                   aria-hidden
                   className="grid size-7 flex-none place-items-center rounded-full bg-accent-50 text-[15px] font-semibold text-accent-700"
@@ -50,7 +56,12 @@ export function Faq({ items }: { items: FaqItem[] }) {
               hidden={!isOpen}
               className="px-4 pb-5 text-[15px] leading-relaxed text-ink-soft md:px-5"
             >
-              {item.answer}
+              <p className="max-w-[64ch]">{item.answer}</p>
+              {item.about && (
+                <Link href={item.about.href} className="mt-3 inline-flex min-h-11 items-center text-[14px] font-semibold text-link underline underline-offset-2">
+                  More about {item.about.label}
+                </Link>
+              )}
             </div>
           </li>
         );
