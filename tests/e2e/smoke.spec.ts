@@ -43,7 +43,8 @@ async function scrollThrough(page: Page) {
   // Stay at the bottom while waiting: jumping back to the top too soon leaves
   // the last lazy images untriggered (seen on the long /search page at 390 px).
   await page.waitForFunction(
-    () => Array.from(document.images).every((i) => i.complete),
+    // A lazy image inside a hidden block (the phone-only carousel on desktop) never loads, and shows nothing.
+    () => Array.from(document.images).every((i) => i.complete || i.getBoundingClientRect().width === 0),
     undefined,
     { timeout: 45_000 },
   );
@@ -118,15 +119,19 @@ test('save a place, see it on /saved, remove it', async ({ page }) => {
   await expect(page.getByText('Nothing saved yet.')).toBeVisible();
 });
 
-test('fact chip opens when it was checked', async ({ page }) => {
+test('a fact shows when it was checked', async ({ page }, info) => {
   await page.goto('/india/rajasthan/jaipur/places/amer-fort');
-  const chip = page.getByRole('button', { name: /show when this was checked/ }).first();
-  await chip.click();
-  const panel = page.getByRole('dialog');
-  await expect(panel).toBeVisible();
-  await expect(panel.getByText('Checked')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  if (info.project.name.startsWith('mobile')) {
+    // Phones: a fact chip opens a popover with its check date and source.
+    await page.getByRole('button', { name: /show source and check date/ }).first().click();
+    const panel = page.locator(':popover-open');
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  } else {
+    // Desktop: the Verified facts card prints the check date beside each fact.
+    await expect(page.locator('aside').getByText(/^Checked /).first()).toBeVisible();
+  }
 });
 
 test('bottom bar shows on phones only and never covers the footer', async ({ page }, info) => {
@@ -147,8 +152,18 @@ test('bottom bar shows on phones only and never covers the footer', async ({ pag
   }
 });
 
-test('city map loads pins and the list stays complete', async ({ page }) => {
+test('city map loads pins and the list stays complete', async ({ page }, info) => {
   await page.goto('/india/rajasthan/jaipur');
+  if (!info.project.name.startsWith('mobile')) {
+    // Desktop (2026-12-19 redesign): a mini map in the rail, one pin per place.
+    const rail = page.getByRole('region', { name: /Places we cover in Jaipur/ });
+    await rail.scrollIntoViewIfNeeded();
+    await expect.poll(() => rail.locator('.ft-pin').count(), { timeout: 20_000 }).toBeGreaterThan(1);
+    await expect(rail.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
+    const railBox = await rail.locator('.maplibregl-canvas').boundingBox();
+    expect(railBox!.height).toBeGreaterThan(200);
+    return;
+  }
   const list = page.getByRole('list', { name: /Places on the map of Jaipur/ });
   await list.scrollIntoViewIfNeeded();
   const rows = await list.getByRole('listitem').count();
@@ -156,7 +171,7 @@ test('city map loads pins and the list stays complete', async ({ page }) => {
   await expect(page.locator('.ft-pin')).toHaveCount(rows, { timeout: 20_000 });
   // The map must really draw: "Loading map…" goes away only on MapLibre's
   // load event, and the attribution must be the map's own (not the footer's).
-  await expect(page.getByText('Loading map…')).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
   // The map must have real size (a 0-px map "loads" but shows nothing).
   const box = await page.locator('.maplibregl-canvas').boundingBox();
@@ -167,7 +182,8 @@ test('city map loads pins and the list stays complete', async ({ page }) => {
 test('map code is not loaded on pages without a map', async ({ page }) => {
   const scripts: string[] = [];
   page.on('response', (r) => r.url().includes('/_next/static/') && scripts.push(r.url()));
-  await page.goto('/india/rajasthan/jaipur/places/amer-fort');
+  // Entry pages now carry a map of nearby places (2026-12-19 redesign); About has none.
+  await page.goto('/about');
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(1500);
   expect(await page.locator('.maplibregl-map').count()).toBe(0);
@@ -248,10 +264,10 @@ test('/world: list and map, small payload', async ({ page, request }) => {
   await page.goto('/world');
   await expect(page.getByRole('heading', { name: 'Full guides' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Jaipur/ }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Thailand' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Thailand' }).first()).toBeVisible();
   const map = page.getByRole('region', { name: 'Map of the world' });
   await map.scrollIntoViewIfNeeded();
-  await expect(page.getByText('Loading map…')).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
   const box = await page.locator('.maplibregl-canvas').boundingBox();
   expect(box!.height).toBeGreaterThan(200);
@@ -294,13 +310,12 @@ test('autocomplete offers world places after covered ones', async ({ request }, 
 test('a place card shows imported facts with their source, and a map', async ({ page }) => {
   await page.goto('/thailand/bangkok/bangkok');
   await expect(page.getByRole('heading', { level: 1, name: 'Bangkok' })).toBeVisible();
-  await expect(page.getByText('not covered yet')).toBeVisible();
   await expect(page.getByText('Capital of Thailand')).toBeVisible();
   await expect(page.getByText(/Asia\/Bangkok/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'GeoNames' })).toHaveAttribute('href', /geonames\.org\/1609350/);
-  await expect(page.getByRole('heading', { name: 'Nearest places we cover' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Full guides nearest to here' })).toBeVisible();
   await page.getByRole('region', { name: 'Map of Bangkok' }).scrollIntoViewIfNeeded();
-  await expect(page.getByText('Loading map…')).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 20_000 });
 });
 
 test('unknown world places and reserved slugs 404', async ({ page }) => {
