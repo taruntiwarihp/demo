@@ -21,6 +21,12 @@ interface Props {
   searchParams: Promise<{ q?: string }>;
 }
 
+/** "/united-arab-emirates/dubai/dubai" → "Dubai": a label when no suggestion names the page. */
+function destinationName(path: string): string {
+  const last = path.split('?')[0]!.split('/').filter(Boolean).pop() ?? '';
+  return last ? last.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Open the page';
+}
+
 function SearchForm({ q }: { q: string }) {
   return (
     <form action="/search" method="get" role="search" className="flex gap-2">
@@ -143,7 +149,7 @@ export default async function SearchPage({ searchParams }: Props) {
             >
               <span className="min-w-0">
                 <span className="wg-eyebrow block text-accent-700">Best match</span>
-                <span className="mt-1 block truncate font-display text-[22px] font-semibold">{best?.name ?? 'Open the page'}</span>
+                <span className="mt-1 block truncate font-display text-[22px] font-semibold">{best?.name ?? destinationName(resolved.destination)}</span>
                 {best && <span className="block truncate text-[14px] text-ink-soft">{best.meta.replace(/ · no guide yet$/, ' · place card')}</span>}
               </span>
               <span className="flex-none text-[15px] font-semibold text-accent-700">

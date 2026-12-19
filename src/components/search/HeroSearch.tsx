@@ -7,10 +7,10 @@ import { flatten, useDismissOnOutside, useSuggest } from '@/components/search/us
 import type { Suggestion } from '@/lib/search';
 
 const TRENDING = [
+  'Things to do in Bangkok',
   'Best food in Jaipur',
-  'Things to do in Jaipur',
+  'Places in Dubai',
   'Cheap food in Delhi',
-  'Bombay street food',
   'Where do locals eat',
 ];
 
